@@ -2,7 +2,7 @@
 // ============ helpers ============
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const IN=!!window.claude?.use;               // true only while running inside Claude, where outside sites are blocked
-const VERSION='1.2, 30 Dec 2026';            // shown at the bottom of Stats
+const VERSION='1.3, 30 Dec 2026';            // shown at the bottom of Stats
 const YEAR=new Date().getFullYear();
 const KIND={h:'Movie',b:'Bollywood',t:'TV show'};
 const GENRES=['Action','Animation','Comedy','Crime','Drama','Fantasy','Horror','Musical','Romance','Sci-Fi','Thriller'];
@@ -20,7 +20,7 @@ const baseMap=new Map(base.map(x=>[x.id,x]));
 
 // ============ state ============
 let lib=new Map(),found=new Map(),ready=false;
-const ui={tab:'movies',world:'m',lib:'rank',kind:'all',genre:'',era:'',sort:'top',n:30,sheet:null};
+const ui={tab:'movies',world:'m',lib:'rank',kind:'all',genre:'',era:'',sort:'top',n:30,sheet:null,friend:'',fsort:'top'};
 const get=id=>lib.get(id)||found.get(id)||baseMap.get(id);
 const all=()=>{const m=new Map(base.map(x=>[x.id,x]));for(const[i,x]of found)m.set(i,x);for(const[i,x]of lib)m.set(i,{...m.get(i),...x});return[...m.values()]};
 const rated=x=>x?.s==='watched'&&typeof x.r==='number';
@@ -272,14 +272,14 @@ function stats(){
     const t={};seen.forEach(x=>(x.likeT||[]).forEach(k=>t[k]=(t[k]||0)+1));const tl=Object.entries(t).sort((a,b)=>b[1]-a[1]).slice(0,6);
     if(tl.length)h+=`<section><h2>What wins you over</h2><div class="tags">${tl.map(([k,n])=>`<button data-stat="t:${esc(k)}">${esc(k)}, ${n}</button>`).join('')}</div></section>`;
   }else h+=`<p class="s">Score a few titles and your averages show up here.</p>`;
-  h+=slackPanel()+`<section><h2>Your data</h2><div class="panel"><p>${IN?'Your list is saved privately to your Claude account.':'Your list is saved on this phone, in this app. Keep a backup in case you change phones.'}</p><div class="acts">${IN?'':'<button class="alt" data-backup>Save backup file</button>'}<button class="alt" data-copy>Copy backup</button></div><label class="s" for="rest">To restore, paste a backup here${IN?'':' or choose the file'}.</label><textarea id="rest" rows="2" placeholder="Paste backup"></textarea><div class="acts">${IN?'':'<input type="file" id="file" accept=".json,application/json,text/plain" aria-label="Backup file">'}<button class="go" data-restore>Restore</button></div></div></section>`;
+  h+=slackPanel()+`<section><h2>Your data</h2><div class="panel"><p>${IN?'Your list is saved privately to your Claude account.':'Your list is saved on this phone, in this app. Keep a backup in case you change phones.'}${me&&!me.off?' Your friends can see your titles and scores.':''}</p><div class="acts">${IN?'':'<button class="alt" data-backup>Save backup file</button>'}<button class="alt" data-copy>Copy backup</button></div><label class="s" for="rest">To restore, paste a backup here${IN?'':' or choose the file'}.</label><textarea id="rest" rows="2" placeholder="Paste backup"></textarea><div class="acts">${IN?'':'<input type="file" id="file" accept=".json,application/json,text/plain" aria-label="Backup file">'}<button class="go" data-restore>Restore</button></div></div></section>`;
   if(!IN&&!alone())h+=`<section><h2>Put it on your Home Screen</h2><div class="panel"><ol><li>In Safari, tap Share.</li><li>Choose “Add to Home Screen”, then Add.</li><li>Open Rewind from the new icon and use it there.</li></ol><p class="s">The Home Screen app keeps its own list, separate from Safari. If you already scored titles here, copy a backup first.</p></div></section>`;
   h+=`<p class="s" style="margin-top:28px">${IN?'Covers load in the version you open in Safari.':'Movie covers, plots and cast come from <a href="https://en.wikipedia.org" target="_blank" rel="noopener">Wikipedia</a>. Show covers and details come from <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVMaze</a>. Text is under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA</a>.'}</p><p class="s" style="margin-top:10px">Rewind ${VERSION}</p>`;
   return`<div class="w">${h}</div>`}
 function render(){
-  document.body.dataset.w=ui.world;
+  document.body.dataset.w=ui.world;dot();
   $('#nav').innerHTML=[['movies','Movies'],['shows','Shows'],0,['library','My list'],['stats','Stats']].map(a=>a?`<button data-tab="${a[0]}" ${ui.tab===a[0]?'aria-current="page"':''}>${ICON[a[0]]}${a[1]}</button>`:`<button class="bot" data-bot aria-label="Ask Kernel for a synopsis"><span class="kern">${KSVG}</span>Kernel</button>`).join('');
-  $('#view').innerHTML=(home()?homeView:ui.tab==='stats'?stats:library)();
+  $('#view').innerHTML=(home()?homeView:ui.tab==='stats'?stats:ui.tab==='friends'?friendsView:library)();
   if(home()){growGrid(true);flow()}
   arts();snap()}
 // after a save, refresh the badges on Discover without losing the place on the page
@@ -307,6 +307,7 @@ function draw(){
     const mine=(h,t,tags)=>t||tags?.length?`<div><h3>${h}</h3>${tags?.length?`<div class="tags" style="margin-bottom:${t?10:0}px">${tags.map(g=>`<span>${esc(g)}</span>`).join('')}</div>`:''}${t?`<p class="pre">${esc(t)}</p>`:''}</div>`:'';
     dlg.innerHTML=`${head(x)}<div class="body">${v?`<div class="ver" style="--c:${sv(m.r)}"><span class="d">${fmt(m.r)}</span><div><strong>${v[1]}</strong><span class="s">Number ${n} of your ${r.length} ${group(m)}${m.again?'. You’d watch it again.':''}</span></div></div>`:w?'<p>You’ve seen this but haven’t scored it yet.</p>':''}
     ${m?mine('What I liked',m.like,m.likeT)+mine('What didn’t work',m.bad,m.badT)+mine('The plot, in my words',m.plot)+mine('My notes',m.note):''}
+    ${friendScores(id)}
     ${w&&(m.d||m.upto)?`<p class="s">${[m.upto&&'Seen up to: '+esc(m.upto),m.d&&'Watched '+esc(new Date(m.d+'T12:00').toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'}))].filter(Boolean).join('. ')}</p>`:''}
     <div id="facts">${IN&&!infoMem.has(id)?'<h3>Plot</h3><button class="alt" data-facts>Look up the plot and cast</button>':'<p class="s">Getting the plot and cast…</p>'}</div>
     ${m?`<div><button class="txt" data-del>${w?'Remove from my list':'Remove from Watch later'}</button></div>`:''}</div>
@@ -368,7 +369,7 @@ function combo(inp,box,pick){
 
 // ============ saving ============
 let store;
-const localStore={load(cb){cb(Object.values(ls('rw-lib')||{}));try{navigator.storage?.persist?.()}catch{}},save(){if(!ls('rw-lib',Object.fromEntries(lib)))throw{code:'quota_exceeded'}},async put(){this.save()},async del(){this.save()}};
+const localStore={load(cb){cb(Object.values(ls('rw-lib')||{}));try{navigator.storage?.persist?.()}catch{}},save(){if(!ls('rw-lib',Object.fromEntries(lib)))throw{code:'quota_exceeded'};shareSoon()},async put(){this.save()},async del(){this.save()}};
 async function cloudStore(){const[db,u]=await Promise.all([claude.use('db'),claude.use('user')]),id=await u?.id?.();if(!db||!id)return null;const c=db.collection('data/users/'+id),f=db.collection('data/users/'+id+'/lists/found');
   return{load(cb,err){c.limit(1000).onSnapshot(s=>cb(s.docs.map(d=>({...d.data(),id:d.id})),s.metadata.fromCache),err);f.limit(1000).get().then(s=>s.docs.forEach(d=>{const o=d.data();if(good(o))found.set(d.id,{...o,id:d.id})}),()=>{})},put:o=>c.doc(o.id).set(o),del:id=>c.doc(id).delete()}}
 const usable=()=>ready||(toast('Your list is still loading. Try again in a moment.'),false);
@@ -410,16 +411,90 @@ async function pullSlack(tell){
     if(names.length){dlg.open||botD.open||lst.open?refresh():render();toast(names.length===1?'From Slack: '+names[0]:names.length+' updates from Slack')}
   }catch(e){if(e.code==='not_paired'){ls('rw-slack','');toast('Slack needs connecting again. Open Stats.')}else if(tell)toast('Couldn’t reach Slack updates. Try again in a minute.')}
   finally{pulling=false}}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)pullSlack()});
-const slackPanel=()=>IN?'':`<section><h2>Add from Slack</h2><div class="panel">${slackKey()?'<p>Connected. Type a title and score in your Slack channel, like <strong>Interstellar, 10</strong>, then open Rewind.</p><div class="acts"><button class="go" data-pull>Check now</button><button class="alt" data-unslack>Disconnect</button></div>':'<p>Type <strong>connect</strong> in your Slack channel, then enter the code you get back.</p><label class="s" for="code">Code from Slack</label><input id="code" maxlength="12" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="8 letters and numbers"><div class="acts"><button class="go" data-pair>Connect</button></div>'}</div></section>`;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)share();else{pullSlack();share();loadFriends()}});
+const slackPanel=()=>IN||(me&&!me.owner&&!slackKey())?'':`<section><h2>Add from Slack</h2><div class="panel">${slackKey()?'<p>Connected. Type a title and score in your Slack channel, like <strong>Interstellar, 10</strong>, then open Rewind.</p><div class="acts"><button class="go" data-pull>Check now</button><button class="alt" data-unslack>Disconnect</button></div>':'<p>For the owner of this Rewind. Type <strong>connect</strong> in your Slack channel, then enter the code you get back.</p><label class="s" for="code">Code from Slack</label><input id="code" maxlength="12" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="8 letters and numbers"><div class="acts"><button class="go" data-pair>Connect</button></div>'}</div></section>`;
 async function pair(){const c=$('#code').value.trim();if(!c)return toast('Enter the code from Slack first.');
   try{const{key}=await slackCall({pair:c});if(!ls('rw-slack',key))return oops({code:'quota_exceeded'});render();toast('Connected to Slack');setTimeout(()=>pullSlack(),900)}
   catch(e){toast(e.code==='bad_code'?'That code didn’t work. Type “connect” in Slack for a new one.':e.code==='not_set_up'?'The Slack bot isn’t set up yet.':'Couldn’t connect. Check your connection and try again.')}}
 
+// ============ friends ============
+// Each phone writes only its own list. Friends' lists are copies to look at.
+let me=ls('rw-me'),fr=ls('rw-fr')||{},who=null,frAt=0,frBusy=false,shareT,inv=null,here=false;   // me {id,key,name,owner,off,sig,seen}; fr: id -> {id,name,at,n,items}
+const FERR={bad_code:'That code didn’t work. Codes work once and last 7 days, so ask for a new one.',own_code:'That’s your own invite. Send it to a friend.',no_name:'Enter your name first.',full:'This group is full.',slack:'Connect Slack again in Stats, then set up Friends.'};
+const ferr=e=>toast(FERR[e?.code]||'Couldn’t reach Friends. Check your connection and try again.');
+async function frCall(body,token=me?me.id+'.'+me.key:''){
+  const r=await fetch('api/friends',{method:'POST',cache:'no-store',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify(body)}),o=await r.json().catch(()=>({}));
+  if(!r.ok){if(o.error==='signed_out'&&me&&token===me.id+'.'+me.key){forget();toast('Friends needs setting up again on this phone.')}throw{code:o.error||'http_'+r.status}}return o}
+function forget(){me=null;fr={};who=null;inv=null;ui.friend='';ls('rw-me',null);ls('rw-fr',{});if(ui.tab==='friends')render();dot()}
+const shareSoon=()=>{if(me){clearTimeout(shareT);shareT=setTimeout(share,2500)}};
+// sends titles and scores only; notes, tags, dates and Watch later stay on the phone
+async function share(){
+  if(!me||IN||!ready)return false;clearTimeout(shareT);const id=me.id,l=me.off?[]:[...lib.values()].filter(rated),sig=me.off?'off':hash(l.map(x=>x.id+x.r).sort().join())+'/'+l.length;if(sig===me.sig)return true;
+  try{await frCall({do:'share',items:l.map(x=>({id:x.id,t:x.t,y:+x.y,k:x.k,g:x.g,r:x.r,at:x.at||0,img:cover(x),ref:x.ref||art[x.id]?.[1]||''}))});if(me?.id===id){me.sig=sig;ls('rw-me',me)}return true}catch{return false}}
+async function loadFriends(force){
+  if(!me||IN||frBusy||(!force&&Date.now()-frAt<20000))return;frBusy=true;const id=me.id;
+  try{const{friends=[],name}=await frCall({do:'friends'}),next={};
+    await Promise.all(friends.map(async f=>{const old=fr[f.id];next[f.id]={...f,items:old?.items||[]};if(old&&old.at===f.at)return;
+      try{const l=f.at?await frCall({do:'list',id:f.id}):{items:[]};next[f.id].items=(l.items||[]).filter(x=>good(x)&&typeof x.r==='number')}catch{next[f.id].at=old?.at||0}}));
+    if(me?.id!==id)return;if(name)me.name=name;if(friends.some(f=>!fr[f.id]))inv=null;fr=next;who=null;frAt=Date.now();if(ui.tab==='friends')me.seen=frAt;ls('rw-me',me);const t=JSON.stringify(fr);ls('rw-fr',t.length<1500000?fr:{});    // never crowd out your own list
+    if(ui.friend&&!fr[ui.friend])ui.friend='';dot();if(ui.tab==='friends'&&!document.activeElement?.matches('input,textarea')&&!dlg.open)render()
+  }catch{if(force||ui.tab==='friends'&&!Object.keys(fr).length)ferr()}finally{frBusy=false}}
+function dot(){const b=$('#fb');b.toggleAttribute('data-new',!!me&&ui.tab!=='friends'&&Object.values(fr).some(f=>f.at>(me.seen||0)));ui.tab==='friends'?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')}
+const known=x=>get(x.id)||adopt({...x,w:''});             // so a friend's title opens like any other
+function friendScores(id){
+  if(!who){who=new Map();for(const f of Object.values(fr))for(const x of f.items){const k=known(x)?.id;if(k)who.has(k)?who.get(k).push([f,x.r]):who.set(k,[[f,x.r]])}}
+  const l=(who.get(id)||[]).sort((a,b)=>b[1]-a[1]);return l.length?`<div><h3>Friends</h3>${l.map(([f,r])=>`<p class="fs">${face(f)}<span>${esc(f.name)}</span><span class="d" style="--c:${sv(r)}">${fmt(r)}</span></p>`).join('')}</div>`:''}
+const face=f=>{const[a,c]=PAL[hash(f.id)%PAL.length];return`<span class="av" style="background:${a};color:${c}" aria-hidden="true">${esc([...f.name][0]?.toUpperCase()||'?')}</span>`};
+const latest=l=>[...l].sort((a,b)=>b.at-a.at),plural=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
+const NAME='maxlength="24" autocomplete="given-name" autocorrect="off" spellcheck="false"',CODE='maxlength="12" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="8 letters and numbers"';
+const nice=c=>c.slice(0,4)+'-'+c.slice(4),link=()=>location.origin+location.pathname;
+const inviteText=()=>`Join me on Rewind and we can see each other’s movie and show scores.\n\n1. Open ${link()} in Safari (or Chrome on Android)\n2. Tap Share, then Add to Home Screen\n3. Open Rewind from its icon, tap the friends button at the top, and enter this code: ${nice(inv.code)}\n\nThe code works once and lasts 7 days.`;
+function friendsView(){
+  if(!me){const safari='standalone' in navigator&&!alone()&&!here;
+    return`<div class="w fv"><h1>Friends</h1><p class="lead">See what your friends have watched and how they scored it.</p>${safari?`<div class="panel"><h2>Add Rewind to your Home Screen first</h2><ol><li>In Safari, tap Share.</li><li>Choose “Add to Home Screen”, then Add.</li><li>Open Rewind from the new icon and come back here.</li></ol><p class="s">The Home Screen app keeps its own list, and an invite code works only once.</p><div class="acts"><button class="alt" data-fr="here">Use this browser instead</button></div></div>`
+     :`<form class="panel" id="fj"><label class="fl">Your name<input id="f-name" ${NAME}></label>${slackKey()?'':`<label class="fl">Invite code<input id="f-code" ${CODE}></label><p class="s">Ask a friend who uses Rewind for a code.</p>`}<p class="s">Your friends will see your titles, your scores and when you added them. Your notes stay on this phone.</p><button class="go">${slackKey()?'Set up Friends':'Join'}</button></form>`}</div>`}
+  const f=fr[ui.friend];if(f)return friendPage(f);const l=Object.values(fr).sort((a,b)=>b.at-a.at);
+  return`<div class="w fv"><div class="fh"><h1>Friends</h1>${l.length||inv?'<button class="go" data-fr="invite">Invite a friend</button>':''}</div>
+  ${inv?`<div class="panel"><p>Send this to one friend. It works once and lasts 7 days.</p><p class="d code">${nice(inv.code)}</p><div class="acts">${navigator.share?'<button class="go" data-fr="send">Send invite</button>':''}<button class="${navigator.share?'alt':'go'}" data-fr="copy">Copy invite</button></div></div>`:''}
+  ${l.map(f=>{const n=f.items.filter(x=>x.k!=='t').length,s=f.items.length-n,x=latest(f.items)[0];return`<button class="row fr" data-friend="${esc(f.id)}">${face(f)}<span><strong>${esc(f.name)}</strong><span class="s">${f.items.length?[n&&plural(n,'movie'),s&&plural(s,'show')].filter(Boolean).join(', '):'No scores yet'}</span>${x?`<span class="s say">Latest: ${esc(x.t)}, ${fmt(x.r)}</span>`:''}</span><span class="go2" aria-hidden="true">›</span></button>`}).join('')}
+  ${l.length||inv?'':'<div class="empty"><h2>Watch along with friends</h2><p>Send an invite, and their scores show up here.</p><button class="go" data-fr="invite">Invite a friend</button></div>'}
+  <section><h2>Have a code?</h2><form class="panel" id="fa"><label class="fl">Code from a friend<input id="f-code" ${CODE}></label><div class="acts"><button class="alt">Add friend</button></div></form></section>
+  <section><h2>You</h2><div class="panel"><form id="fn"><label class="fl">Your name<input id="f-name" value="${esc(me.name)}" ${NAME}></label><div class="acts"><button class="alt">Save name</button></div></form><label class="tick"><input type="checkbox" id="f-share" ${me.off?'':'checked'}>Friends can see my scores</label><p class="s">They see your titles, your scores and when you added them. They never see your notes, and only you can change your list.</p><div><button class="txt" data-fr="leave">Leave Friends</button></div></div></section></div>`}
+function friendPage(f){
+  const c=w=>f.items.filter(x=>(x.k==='t')===(w==='s')).length,mine=x=>{const m=lib.get(known(x)?.id);return rated(m)?m:null},l=f.items.filter(inWorld),both=l.filter(mine),gap=both.reduce((a,x)=>a+Math.abs(x.r-mine(x).r),0)/both.length,what=ui.world==='s'?'show':'movie';
+  const o=ui.fsort==='new'?latest(l):[...l].sort((a,b)=>b.r-a.r||b.at-a.at);
+  return`<div class="w fv"><button class="back" data-friend=""><span aria-hidden="true">‹</span> Friends</button><div class="fh">${face(f)}<h1>${esc(f.name)}</h1></div>
+  <div class="seg" role="group" aria-label="Movies or shows">${[['m','Movies'],['s','Shows']].map(([w,t])=>`<button data-world="${w}" aria-pressed="${ui.world===w}">${t}${c(w)?` (${c(w)})`:''}</button>`).join('')}</div>
+  ${l.length?`<div class="tabs" role="group" aria-label="Order">${[['top','Top scores'],['new','Latest']].map(([k,t])=>`<button data-fsort="${k}" aria-pressed="${ui.fsort===k}">${t}</button>`).join('')}</div>${both.length?`<p class="s cmp">You’ve both scored ${plural(both.length,what)}, ${gap?`${gap.toFixed(1)} points apart on average`:'with the same scores'}.</p>`:''}
+  ${o.map((x,i)=>{const k=known(x),m=mine(x);return`<button class="row" data-open="${esc(k.id)}"><span class="n">${ui.fsort==='top'?i+1:''}</span>${poster(k)}<span><strong>${esc(k.t)}</strong><span class="s">${esc(k.y)}, ${KIND[k.k]}</span>${m?`<span class="s say">You gave it ${fmt(m.r)}</span>`:''}</span>${sc({s:'watched',r:x.r})}</button>`}).join('')}`:`<div class="empty"><h2>No ${what}s yet</h2><p>When ${esc(f.name)} scores one, it shows up here.</p></div>`}
+  <p style="margin-top:22px"><button class="txt" data-fr="remove">Remove ${esc(f.name)}</button></p></div>`}
+const sure=(b,t)=>{if(b.dataset.sure)return true;b.dataset.sure=1;b.textContent=t;return false};
+async function friendTap(b,k){
+  if(k==='here'){here=true;return render()}
+  if(k==='send')return void navigator.share({text:inviteText()}).catch(()=>{});
+  if(k==='copy')return void navigator.clipboard.writeText(inviteText()).then(()=>toast('Invite copied. Paste it in a message.'),()=>toast('Couldn’t copy. Send the code yourself: '+nice(inv.code)));
+  if(k==='leave'&&!sure(b,'Tap again to leave. Friends will stop seeing your scores.'))return;
+  if(k==='remove'&&!sure(b,'Tap again to remove. You’ll both disappear from each other’s lists.'))return;
+  b.disabled=true;
+  try{
+    if(k==='invite'){inv=await frCall({do:'invite'});render();scrollTo(0,0)}
+    if(k==='leave'){await frCall({do:'leave'});forget();toast('You left Friends. Your own list is unchanged.')}
+    if(k==='remove'){const f=fr[ui.friend];await frCall({do:'remove',id:f.id});delete fr[f.id];who=null;ls('rw-fr',fr);ui.friend='';render();scrollTo(0,0);toast(f.name+' removed')}
+  }catch(e){b.disabled=false;ferr(e)}}
+document.addEventListener('submit',async e=>{
+  const id=e.target.id;if(!['fj','fa','fn'].includes(id))return;e.preventDefault();const b=e.target.querySelector('button'),name=$('#f-name')?.value.trim(),code=$('#f-code')?.value.trim();
+  if(id!=='fa'&&!name)return ferr({code:'no_name'});if((id==='fa'||id==='fj'&&!slackKey())&&!code)return toast('Enter the invite code first.');
+  document.activeElement?.blur();b.disabled=true;
+  try{
+    if(id==='fj'){if(!ls('rw-me',null))return oops({code:'quota_exceeded'});const o=await frCall({do:'join',name,code},slackKey());me={id:o.id,key:o.key,name:o.name,owner:o.owner,seen:Date.now()};ls('rw-me',me);fr={};who=null;await share();await loadFriends(true);render();scrollTo(0,0);toast(`You’re in, ${o.name}`)}
+    if(id==='fa'){const o=await frCall({do:'accept',code});await loadFriends(true);render();scrollTo(0,0);toast(`${o.name} added`)}
+    if(id==='fn'){const o=await frCall({do:'rename',name});me.name=o.name;ls('rw-me',me);toast('Name saved')}
+  }catch(e){ferr(id==='fj'&&slackKey()&&e.code==='bad_code'?{code:'slack'}:e)}finally{b.disabled=false}});
+
 // ============ taps ============
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b||tb.contains(b))return;const d=b.dataset,s=ui.sheet,x=s&&get(s.id),m=s&&lib.get(s.id);
-  if(d.tab){ui.tab=d.tab;if(home())ui.world=d.tab==='shows'?'s':'m';ui.kind='all';ui.genre=ui.era='';ui.n=30;render();scrollTo(0,0)}
+  if(d.tab){ui.tab=d.tab;ui.friend='';if(home())ui.world=d.tab==='shows'?'s':'m';ui.kind='all';ui.genre=ui.era='';ui.n=30;render();scrollTo(0,0);if(d.tab==='friends')loadFriends()}
   else if(d.world){ui.world=d.world;render()}
   else if(d.genre){ui.genre=ui.genre===d.genre?'':d.genre;if(ui.kind==='new'||ui.kind==='soon')ui.kind='all';marks();regrid();const e=$('#everything');if(ui.genre&&e.getBoundingClientRect().top>innerHeight*.55)scrollTo({top:scrollY+e.getBoundingClientRect().top-90,behavior:'smooth'})}
   else if(d.lib){ui.lib=d.lib;render()}
@@ -428,6 +503,9 @@ document.addEventListener('click',async e=>{
   else if('bot' in d)openBot();
   else if(d.say)askText(d.say);
   else if(d.stat){statKey=d.stat;drawStat();if(!lst.open)lst.showModal();lst.scrollTop=0}
+  else if(d.friend!==undefined){ui.friend=d.friend;const f=fr[d.friend];if(f?.items?.length&&!f.items.some(inWorld))ui.world=ui.world==='s'?'m':'s';render();scrollTo(0,0)}
+  else if(d.fsort){ui.fsort=d.fsort;render()}
+  else if(d.fr)friendTap(b,d.fr);
   else if('pair' in d)pair();
   else if('pull' in d)pullSlack(true);
   else if('unslack' in d){ls('rw-slack','');render();toast('Slack disconnected')}
@@ -449,7 +527,7 @@ document.addEventListener('click',async e=>{
 });
 const marks=()=>{document.querySelectorAll('[data-kind]').forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.kind===ui.kind)));document.querySelectorAll('[data-genre]').forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.genre===ui.genre)))};
 const regrid=()=>{ui.n=30;if(ui.kind==='new'||ui.kind==='soon'){ui.genre=ui.era='';$('#era').value='';marks()}if(ui.kind==='soon'&&!soon){soonErr=false;upcoming()}const st=starter().filter(inWorld);gridList=filt(st.sort((a,b)=>hash(b.id+day)%997-hash(a.id+day)%997));growGrid(true)};
-document.addEventListener('change',e=>{const i=e.target.id;if(i==='era'){ui.era=e.target.value;regrid()}else if(i==='sort'){ui.sort=e.target.value;render()}});
+document.addEventListener('change',e=>{const i=e.target.id;if(i==='era'){ui.era=e.target.value;regrid()}else if(i==='sort'){ui.sort=e.target.value;render()}else if(i==='f-share'){me.off=!e.target.checked;ls('rw-me',me);share().then(ok=>toast(ok?(me.off?'Your scores are hidden from friends':'Friends can see your scores'):'Couldn’t update that yet. It will try again when you reopen Rewind.'))}});
 
 // ============ start ============
 const hot=window.claude?.hot,note=t=>{$('#note').hidden=!t;$('#note').textContent=t||''};
@@ -457,8 +535,8 @@ function snap(){hot?.snapshot?.(()=>({tab:ui.tab,world:ui.world,lib:ui.lib,sheet
 let pend=null;
 async function start(d){
   if(d?.tab&&ICON[d.tab])Object.assign(ui,{tab:d.tab,world:d.world==='s'?'s':'m',lib:d.lib||'rank'});pend=d?.sheet?.d?.likeT?d.sheet:null;
-  document.querySelector('claude-share').hidden=!IN;document.body.classList.toggle('in',IN);combo($('#q'),$('#qd'),x=>openSheet(x.id,'info'));
-  if(!IN){store=localStore;store.load(l=>{for(const o of l)if(good(o))lib.set(o.id,tidy(o));ready=true});if(lib.size&&!d?.tab)ui.tab='library';render();if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});pullSlack();return}
+  document.querySelector('claude-share').hidden=!IN;$('#fb').hidden=IN;document.body.classList.toggle('in',IN);combo($('#q'),$('#qd'),x=>openSheet(x.id,'info'));
+  if(!IN){store=localStore;store.load(l=>{for(const o of l)if(good(o))lib.set(o.id,tidy(o));ready=true});if(lib.size&&!d?.tab)ui.tab='library';render();if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});pullSlack();share();loadFriends();return}
   render();const slow=setTimeout(()=>{if(!ready)note('Your saved list can’t be reached yet. You can still browse.')},10000);
   try{store=await cloudStore()}catch{store=null}
   if(!store){clearTimeout(slow);ready=true;note('Saving isn’t available in this view, so changes last until you close it.');return render()}

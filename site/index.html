@@ -50,9 +50,10 @@ header{position:sticky;top:0;z-index:6;padding:calc(10px + var(--sat)) 0 10px;ba
 header .w{display:flex;gap:14px;align-items:center}
 .logo{display:flex;align-items:center;gap:7px;font:900 25px/1 var(--disp);letter-spacing:-.03em;padding:0}.logo svg{width:27px;height:19px}
 .find{position:relative;flex:1}
+#fb{position:relative;flex:none;width:46px;height:46px;padding:0;display:grid;place-items:center;background:var(--up2);color:var(--ink)}#fb svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}#fb[aria-current]{background:var(--go);color:var(--on)}#fb[data-new]::after{content:"";position:absolute;right:1px;top:1px;width:13px;height:13px;border-radius:50%;background:#e8b44f;border:2px solid var(--bg)}
 .find input{border-radius:99px;padding-left:44px;background:var(--up2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='8.5' cy='8.5' r='6'/%3E%3Cpath d='m13.2 13.2 4.6 4.6'/%3E%3C/svg%3E") 16px center no-repeat}
 .dd{position:absolute;top:calc(100% + 8px);left:0;right:0;background:#1e1e26;border:1px solid var(--line);border-radius:22px;overflow:auto;max-height:min(62vh,470px);box-shadow:0 20px 50px rgb(8 0 26/.7);z-index:8;padding:7px}
-@media(max-width:560px){header .dd{left:-112px}.in header .logo span{display:none}.in header .dd{left:-42px;right:-60px}.in header .alt{padding-inline:14px}}
+@media(max-width:560px){header .dd{left:-112px;right:-60px}.in header .logo span{display:none}.in header .dd{left:-42px;right:-60px}.in header .alt{padding-inline:14px}}
 .dd button{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;padding:7px 10px;border-radius:16px;font-weight:400}
 .dd button[aria-selected=true]{background:rgb(255 255 255/.15)}
 .dd .p{border-radius:8px;box-shadow:none}.dd strong{display:block;line-height:1.2;font-weight:700}
@@ -107,11 +108,15 @@ section,section.w{margin-top:32px}section>h2,.h{font-size:26px;margin-bottom:12p
 .hist{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;height:170px;align-items:end;text-align:center}.hist button{display:grid;align-content:end;height:100%;padding:0;border-radius:6px;font-size:13px;font-weight:600;color:var(--soft);gap:4px}.hist i{display:block;background:var(--c);border-radius:6px;min-height:4px}
 .bars button{display:grid;width:100%;text-align:left;border-radius:10px;grid-template-columns:86px minmax(0,1fr) 36px 10px;gap:12px;align-items:center;padding:0;font-weight:600}.bars i{height:12px;border-radius:99px;background:color-mix(in srgb,var(--y) 72%,#22222a)}.bars .d{font-size:19px;text-align:right}.go2{color:var(--soft);font-size:20px;line-height:1}
 .lw{padding:calc(20px + var(--sat)) 18px calc(30px + var(--sab));margin-top:calc(-10px - var(--sat))}.lw h2{font-size:27px;padding-right:56px}.lw>.s{margin:6px 0 18px}
+.fv h1{font-size:clamp(38px,11vw,52px);font-weight:900;overflow-wrap:anywhere}.fv>h1{margin-top:18px}.lead{margin:8px 0 18px;color:var(--soft)}.fh{display:flex;align-items:center;gap:14px;margin:18px 0 16px}.fh h1{flex:1}.fh .go{flex:none}.fv>.panel{margin-bottom:16px}.panel h2{font-size:22px}
+.av{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;font:800 25px/1 var(--disp);flex:none}.row.fr{grid-template-columns:54px minmax(0,1fr) auto;padding:14px}.fl{display:grid;gap:6px;font-weight:600}.fl input{font-weight:400}#fn{display:grid;gap:12px}.code{font-size:44px;letter-spacing:.02em;color:#f0c65f}
+.back{padding:0;margin-top:8px;color:var(--soft)}.back span{font-size:22px}.back+.fh{margin-top:4px}.cmp{margin:-6px 0 14px}.fs{display:flex;align-items:center;gap:12px;font-weight:600;padding:4px 0}.fs .av{width:38px;height:38px;font-size:18px}.fs .d{margin-left:auto;font-size:25px;color:var(--c)}button:disabled{opacity:.6}.nums button:disabled,.hist button:disabled{opacity:1}
 .panel{background:var(--up);border-radius:18px;padding:18px;display:grid;gap:12px}.panel ol{margin:0;padding-left:20px}
 </style>
 <header><div class="w">
   <button class="logo" data-tab="movies" aria-label="Rewind, go to Movies"><svg viewBox="0 0 27 19" aria-hidden="true"><path d="M12.500 1.500v16L1 9.500Z" fill="#e8b44f" stroke="#e8b44f" stroke-width="2" stroke-linejoin="round"/><path d="M25.500 1.500v16L14 9.500Z" fill="#f0607c" stroke="#f0607c" stroke-width="2" stroke-linejoin="round"/></svg><span>Rewind</span></button>
-  <div class="find"><input id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="qd" aria-label="Search movies and shows" placeholder="Search a title"><div class="dd" id="qd" role="listbox" hidden></div></div>
+  <div class="find"><input id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="qd" aria-label="Search movies and shows" placeholder="Search"><div class="dd" id="qd" role="listbox" hidden></div></div>
+  <button id="fb" data-tab="friends" aria-label="Friends"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.600"/><path d="M2.500 20c.4-4 3-6 6.500-6s6.100 2 6.500 6M15.500 4.700a3.600 3.600 0 0 1 0 6.600M18 14.400c2.100.8 3.300 2.700 3.500 5.600"/></svg></button>
   <claude-share hidden><button class="alt">Share</button></claude-share>
 </div><div class="w"><p id="note" role="status" hidden></p></div></header>
 <main>
