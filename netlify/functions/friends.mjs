@@ -10,7 +10,7 @@ const DAY = 864e5, MAX_PEOPLE = 100, MAX_FRIENDS = 50, MAX_ITEMS = 4000, MAX_BOD
 const GENRES = ['Action', 'Animation', 'Comedy', 'Crime', 'Drama', 'Fantasy', 'Horror', 'Musical', 'Romance', 'Sci-Fi', 'Thriller'];
 export const cleanName = s => [...String(s ?? '').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, 24).join('').trim();
 const cleanCode = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-const picture = u => { try { const x = new URL(u); return x.protocol === 'https:' && ['upload.wikimedia.org', 'static.tvmaze.com'].includes(x.hostname) && u.length < 500 ? x.href : ''; } catch { return ''; } };
+const picture = u => { try { const x = new URL(u); return x.protocol === 'https:' && ['upload.wikimedia.org', 'thumb.wikimedia.org', 'static.tvmaze.com'].includes(x.hostname) && u.length < 500 ? x.href : ''; } catch { return ''; } };
 
 // Keeps only the title and its score, whatever the phone sends.
 export function cleanItem(o) {

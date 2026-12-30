@@ -2,7 +2,7 @@
 // ============ helpers ============
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const IN=!!window.claude?.use;               // true only while running inside Claude, where outside sites are blocked
-const VERSION='1.3, 30 Dec 2026';            // shown at the bottom of Stats
+const VERSION='1.4, 30 Dec 2026';            // shown at the bottom of Stats
 const YEAR=new Date().getFullYear();
 const KIND={h:'Movie',b:'Bollywood',t:'TV show'};
 const GENRES=['Action','Animation','Comedy','Crime','Drama','Fantasy','Horror','Musical','Romance','Sci-Fi','Thriller'];
@@ -332,13 +332,15 @@ dlg.addEventListener('input',e=>{if(e.target.id==='pts'){ui.sheet.d.r=+e.target.
 
 // ============ Kernel, the synopsis bot ============
 function openBot(){
-  if(!botD.innerHTML){botD.innerHTML=`<button class="x" data-close aria-label="Close">×</button><div class="bw"><div class="face"><span>${KSVG}</span><div><h2>Kernel</h2><p class="s">Short plots, no endings</p></div></div><div id="log" aria-live="polite"><div class="it"><p>Name a movie or show and I'll tell you what it's about.</p><div class="acts">${['Inception','Dangal','Dark'].map(t=>`<button class="alt" data-say="${t}">${t}</button>`).join('')}</div></div></div><form class="ask" id="ask"><div class="find"><input id="bq" type="search" enterkeyhint="send" autocomplete="off" autocorrect="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="bd" aria-label="Movie or show title" placeholder="Start typing a title"><div class="dd" id="bd" role="listbox" hidden></div></div><button class="go">Ask</button></form></div>`;
+  if(!botD.innerHTML){botD.innerHTML=`<button class="x" data-close aria-label="Close">×</button><div class="bw"><div class="face"><span>${KSVG}</span><div><h2>Kernel</h2><p class="s">Short plots, no endings</p></div></div><div id="log" aria-live="polite"><div class="it"><p>${IN?"Name a movie or show and I'll tell you what it's about.":"Name a movie or show and I'll tell you what it's about. Or ask for the best movies of any actor or director."}</p><div class="acts">${['Inception','Dangal',...(IN?['Dark']:['Best of Christopher Nolan','Latest Shah Rukh Khan movies'])].map(t=>`<button class="alt" data-say="${t}">${t}</button>`).join('')}</div></div></div><form class="ask" id="ask"><div class="find"><input id="bq" type="search" enterkeyhint="send" autocomplete="off" autocorrect="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="bd" aria-label="Movie, show, actor or director" placeholder="Title, or best movies of…"><div class="dd" id="bd" role="listbox" hidden></div></div><button class="go">Ask</button></form></div>`;
     combo($('#bq'),$('#bd'),x=>tell(x));$('#ask').addEventListener('submit',e=>{e.preventDefault();const q=$('#bq').value.trim();if(q)askText(q)})}
   if(!botD.open)botD.showModal();$('#bq').focus()}
 const add=h=>{const d=document.createElement('div');d.innerHTML=h;const n=d.firstElementChild;$('#log').append(n);n.scrollIntoView({block:'nearest',behavior:'smooth'});return n};
 async function askText(q){
+  const a=!IN&&parseAsk(q);if(a&&!local(q).some(x=>fit(x,q)===100)){if(await askPerson(a,q))return;if(a.sure&&/^(best|top|latest|worst|good|popular)/i.test(q))return void add(`<div class="it"><p>I couldn’t find an actor or director called “${esc(a.name)}”. Check the spelling, or try something like “best movies of Christopher Nolan”.</p></div>`);[...document.querySelectorAll('#log .me')].pop()?.remove()}
   $('#bq').value='';$('#bd').hidden=true;let l=local(q).filter(x=>fit(x,q)>=50);
   if(!(l[0]&&fit(l[0],q)===100)&&!IN){const w=add('<div class="it"><p class="s">Looking…</p></div>');try{const f=await webFind(q);l=[...new Set([...l,...f])].sort((a,b)=>fit(b,q)-fit(a,q))}catch{w.remove();add(`<div class="it"><p>I can't reach the movie database right now. Check your connection and ask again.</p></div>`);return}w.remove()}
+  if(!IN&&!a&&fit(l[0]||{t:'',w:''},q)<70&&norm(q).includes(' ')&&await askPerson({name:q,tv:false,role:'',sort:'top',n:10},q,true))return;
   if(!l.length&&IN)return tell({id:'x-'+slug(q,0),t:q,y:'',g:'Drama',k:'h',w:'',loose:1});
   if(!l.length)return void add(`<div class="it"><p>I couldn't find “${esc(q)}”. Try a different spelling.</p></div>`);
   tell(l[0])}
@@ -349,6 +351,73 @@ async function tell(x){
   }catch(e){n.innerHTML=`<p>${e?.code==='not_granted'?'Lookups aren’t available in this view.':'I couldn’t load that one. Check your connection and ask again.'}</p>`}
   n.scrollIntoView({block:'nearest',behavior:'smooth'})}
 
+// ============ Kernel: a person's best movies and shows ============
+// "best movies of christopher nolan", "latest shah rukh khan movies", "top 5 shows with bryan cranston"
+const WHAT='(?:tv |web |television )?(?:movies?|films?|shows?|series|serials?)',SORT='best|top(?: rated)?|good|great(?:est)?|highest rated|famous|popular|must watch|latest|newest|new|recent|worst|lowest rated|all';
+function parseAsk(q){
+  let s=q.replace(/[’`]/g,"'").replace(/[?!.,]+$/,'').replace(/\s+/g,' ').trim().replace(/^(?:hey |hi )?(?:kernel[, ]+)?/i,'').replace(/^(?:(?:please|can you|could you|what are|what're|which are|what is|show me|give me|tell me|find me|find|search|list|recommend|suggest)(?: me)? )+/i,'').replace(/^(?:some|the|any|a few) /i,'');
+  const n=/^(?:top |best )?(\d{1,2})\b/i.exec(s),cut=t=>t.replace(/^\d{1,2} /,'');s=s.replace(new RegExp(`^\\d{1,2} (?=(?:${SORT}) )`,'i'),'');
+  const a=new RegExp(`^(?:(${SORT}) )?(?:\\d{1,2} )?(?:(${SORT}) )?(?:(hindi|bollywood|hollywood|english) )?(${WHAT}) (?:that |which )?(?:(?:are |were )?(directed|made|starring|featuring|acted) ?)?(?:of|by|with|from|starring|featuring|in|has|have)? ?(.+)$`,'i').exec(s);
+  const b=!a&&new RegExp(`^(${SORT}) (?:\\d{1,2} )?(?:of|from) (.+?)(?:'s?)?(?: (${WHAT}))?$`,'i').exec(s);
+  const c=!a&&!b&&new RegExp(`^(?:(${SORT}) )?(?:\\d{1,2} )?(.+?)(?:'s?)? (?:(${SORT}) )?(movies|films|shows|series|tv shows|web series)$`,'i').exec(s);
+  let sort,what,role='',name,lang='';
+  if(a){sort=a[1]||a[2]||'';what=a[4];name=a[6];lang=/hindi|bolly/i.test(a[3]||'')?'b':a[3]?'h':'';const r=(a[5]||'').toLowerCase();role=/direct|made/.test(r)||/\bdirected by\b/i.test(s)?'d':/star|feat|act/.test(r)||/\b(starring|featuring|with)\b/i.test(s)?'a':'';if(!/ (of|by|with|from|starring|featuring|in|has|have) /i.test(' '+s.slice(0,s.length-name.length)+' '))return null}
+  else if(b){sort=b[1];name=b[2];what=b[3]||''}else if(c){sort=c[1]||c[3]||'';name=c[2];what=c[4]}else return null;
+  name=cut(name).replace(/^(?:actor|actress|director|filmmaker|the director|the actor) /i,'').replace(/'s?$/,'').trim();if(!name||name.length>60||norm(name).length<2)return null;
+  return{name,lang,tv:/show|series|serial/i.test(what||''),role,sort:/latest|new|recent/i.test(sort)?'new':/worst|lowest/i.test(sort)?'low':'top',n:Math.min(20,Math.max(3,n?+n[1]:10)),sure:!!sort||!!a}}
+const near=(a,b)=>{a=norm(a).replace(/ /g,'');b=norm(b).replace(/ /g,'');let p=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=c}return 1-p[b.length]/Math.max(a.length,b.length,1)};
+const bare=t=>t.replace(/ \([^)]*\)$/,'');
+async function findPerson(name){
+  const screen=/\b(actor|actress|film-?maker|director|film producer|comedian|screenwriter|martial artist|entertainer)\b/i,ok=o=>screen.test(o.description||'')&&/\(.*\d{3,4}.*\)|\bborn\b/.test(o.description)&&!/^(List of|Cinematic style)|filmography|awards/i.test(o.title);
+  const r=await wiki({generator:'prefixsearch',gpssearch:name,gpsprofile:'fuzzy',gpslimit:10,redirects:1,prop:'description'}),from=t=>(r.query?.redirects||[]).filter(x=>x.to===t).map(x=>x.from);
+  const like=o=>Math.max(...[bare(o.title),...from(o.title)].map(t=>near(t,name)));
+  const l=(r.query?.pages||[]).filter(ok).map(o=>[o,like(o)]).filter(a=>a[1]>=.72).sort((a,b)=>(b[1]>.98)-(a[1]>.98)||a[0].index-b[0].index);
+  let hit=l[0]?.[0];
+  if(!hit){const words=norm(name).split(' '),s=await wiki({generator:'search',gsrsearch:name+' film director actor',gsrlimit:12,prop:'description'}),P=s.query?.pages||[],named=o=>P.filter(x=>x!==o&&(x.description||'').includes(bare(o.title))).length;
+    hit=P.filter(o=>ok(o)&&(words.every(w=>norm(bare(o.title)).split(' ').includes(w))||near(bare(o.title),name)>.72)).sort((a,b)=>named(b)-named(a)||a.index-b.index)[0]}
+  return hit?{title:hit.title,name:bare(hit.title),d:hit.description.replace(/\s*\(.*$/,'')}:null}
+// Rotten Tomatoes scores, read from the sentence Wikipedia's search returns: [percent, number of reviews]
+const tomato=h=>{const t=strip(h).replace(/\s+/g,' '),i=t.indexOf('Rotten Tomatoes');if(i<0)return null;const pre=t.slice(0,i),post=t.slice(i),m=pre.match(/(\d{1,3}) ?(?:%|percent)[^.%]*$/)||post.match(/(\d{1,3}) ?(?:%|percent)/);if(!m||+m[1]>100)return null;const n=t.match(/(?:based on|from|of|reviews of) (?:the aggregated reviews of )?([\d,]+) (?:critic|review)/);return[+m[1],n?+n[1].replace(/,/g,''):10]};
+const rx=t=>t.replace(/[^\p{L}\p{N} ]/gu,'\\$&'),qt=t=>t.replace(/"/g,'');
+async function filmsOf(p,role){
+  const act=/\b(actor|actress|comedian|entertainer|martial artist)\b/i.test(p.d),dir=/\b(film-?maker|director)\b/i.test(p.d),roles=role?[role]:act&&dir?['a','d']:dir?['d']:['a'];
+  const run=async w=>{
+    const wide=w==='d'?`incategory:"Films directed by ${qt(p.title)}"`:`hastemplate:"Infobox film" linksto:"${qt(p.title)}"`,only=w==='d'?wide:`${wide} insource:/starring *=[^=]*${rx(p.name)}/`,S=x=>wiki({list:'search',srlimit:w==='d'?50:300,srsort:'incoming_links_desc',srprop:'snippet',srinfo:'',srsearch:`${wide} ${x}`}).then(r=>r.query?.search||[],()=>[]);
+    const[f,x,y]=await Promise.all([wiki({generator:'search',gsrsearch:only,gsrsort:'incoming_links_desc',gsrlimit:50,prop:'description',gsrinfo:''}),S('"Rotten Tomatoes"'),S('"Rotten Tomatoes" "approval rating"')]);
+    const rt=new Map();for(const o of[...x,...y]){const v=tomato(o.snippet);if(v)rt.set(o.title,v)}
+    const l=(f.query?.pages||[]).sort((a,b)=>a.index-b.index);return l.map((o,i)=>({t:o.title,y:+((o.description||'').match(/\b(19|20)\d\d\b/)||o.title.match(/\b(19|20)\d\d\b(?=[^)]*\))/)||[0])[0],fame:1-i/Math.max(l.length,12),rt:rt.get(o.title)||null}))};
+  const got=(await Promise.all(roles.map(run))).flat(),m=new Map();for(const o of got){const e=m.get(o.t);if(!e||o.fame>e.fame)m.set(o.t,o)}
+  const l=[...m.values()],w=l.filter(o=>o.rt),avg=w.length?w.reduce((a,o)=>a+o.rt[0],0)/w.length:60;
+  for(const o of l){const c=o.rt?(o.rt[0]*o.rt[1]+avg*10)/(o.rt[1]+10):avg-6;o.c=c;o.pts=c*.65+Math.sqrt(o.fame)*35}       // a score from very few reviews counts for less
+  return{l,roles}}
+async function filmCards(l,lang){                                    // turns article names into titles with covers
+  const r=await wiki({titles:l.map(o=>o.t).join('|'),...CARD,prop:'pageimages|description|extracts'}),P=new Map((r.query?.pages||[]).map(p=>[p.title,p]));
+  return l.map(o=>{const x=P.get(o.t)&&fromWiki({...P.get(o.t),...(o.y?{fy:o.y}:{})});return x&&x.k!=='t'&&x.y<=YEAR&&(!lang||x.k===lang)?{x:adopt(x),rt:o.rt?.[0]}:null}).filter(Boolean)}
+async function showsOf(name){
+  const r=await getJson('https://api.tvmaze.com/search/people?q='+encodeURIComponent(name)),p=(r||[]).map(o=>o.person).find(o=>near(o.name,name)>.72);if(!p)return null;
+  const C=k=>getJson(`https://api.tvmaze.com/people/${p.id}/${k}credits?embed=show`).then(l=>l||[]),[a,b]=await Promise.all([C('cast'),C('crew')]),m=new Map();
+  for(const o of[...a.filter(o=>!o.self),...b.filter(o=>/creator|director|executive producer|developer/i.test(o.type||''))]){const s=o._embedded?.show;if(s&&/^(Scripted|Animation)$/.test(s.type)&&s.image&&!m.has(s.id)){const x=fromTv(s);if(x&&x.y<=YEAR)m.set(s.id,{x,av:s.rating?.average||0,w:s.weight||0,y:x.y})}}
+  return{name:p.name,l:[...m.values()].map(o=>({...o,c:o.av*10||50,pts:(o.av||5.5)*6+o.w*.4}))}}
+const pickRow=(o,i)=>{const m=lib.get(o.x.id);return`<button class="pk" data-open="${esc(o.x.id)}"><span class="n">${i+1}</span>${poster(o.x)}<span><strong>${esc(o.x.t)}</strong><span class="s">${esc(o.x.y)}${o.rt!==undefined?`, critics ${o.rt}%`:o.av?`, TVMaze ${o.av}`:''}</span></span>${rated(m)?`<span class="d" style="--c:${sv(m.r)}" aria-label="You gave it ${fmt(m.r)}">${fmt(m.r)}</span>`:''}</button>`};
+const sorted=(l,s)=>s==='new'?[...l].filter(o=>o.y&&o.y<=YEAR).sort((a,b)=>b.y-a.y||b.pts-a.pts):s==='low'?l.filter(o=>o.rt?o.rt[1]>4:o.av).sort((a,b)=>a.c-b.c):[...l].sort((a,b)=>b.pts-a.pts);
+async function morePicks(k){const out=[];while(out.length<k.step&&k.left.length){const b=k.left.splice(0,k.tv?k.step:Math.min(20,k.step-out.length+2)),got=k.tv?b.map(o=>({x:adopt(o.x),av:o.av})):await filmCards(b,k.lang);for(const g of got)if(!k.all.some(a=>a.x.id===g.x.id)&&!out.some(a=>a.x.id===g.x.id))out.length<k.step?out.push(g):k.spare.push(g)}
+  return out}
+const nextPicks=async k=>{const s=k.spare.splice(0,k.step),r=s.length<k.step?await morePicks({...k,step:k.step-s.length,all:[...k.all,...s]}):[];return[...s,...r]};
+async function askPerson(a,q,quiet){                            // quiet: only answer if the text really is someone's name
+  if(!quiet){$('#bq').value='';$('#bd').hidden=true;add(`<p class="me">${esc(q)}</p>`)}
+  const n=add(`<div class="it"><p class="s">${quiet?'Looking…':'Looking through the credits…'}</p></div>`),low=a.sort==='low',word=low?'Lowest rated':a.sort==='new'?'Latest':'Best';
+  try{
+    let l,who,title;
+    if(a.tv){const r=await showsOf(a.name);if(r){l=r.l;who=r.name;title=`${word} shows with ${who}`}}
+    else{const p=await findPerson(a.name);if(p&&(!quiet||near(p.name,a.name)>.72)){const r=await filmsOf(p,a.role);l=r.l;who=p.name;title=`${word} movies ${r.roles.length>1?'by':r.roles[0]==='d'?'directed by':'with'} ${who}`}}
+    if(!who){n.remove();return false}
+    l=sorted(l,a.sort);const k={title,left:l,all:[],spare:[],step:a.n,tv:a.tv,lang:a.lang},first=await nextPicks(k);
+    if(!first.length){n.innerHTML=`<p>I found ${esc(who)}, but no ${low?'rated ':''}${a.tv?'shows':'movies'} to list. ${a.tv?'Try asking for movies.':'Try asking for shows.'}</p>`;return true}
+    k.all=first;const seen=first.filter(o=>lib.get(o.x.id)?.s==='watched').length;if(quiet)n.insertAdjacentHTML('beforebegin',`<p class="me">${esc(q)}</p>`);n.classList.add('wide');n.innerHTML=`<h2>${esc(title)}</h2><p class="s">${seen?`You’ve seen ${seen} of these ${first.length}. `:''}Tap one for the plot or to score it.</p><div class="pks">${first.map(pickRow).join('')}</div>${k.left.length||k.spare.length?'<div class="acts"><button class="alt" data-picks>Show more</button></div>':''}<p class="s src">${a.tv?`${a.sort==='new'?'Newest first.':low?'Lowest TVMaze rating first.':'Ordered by TVMaze rating and popularity.'} From <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVMaze</a>, CC BY-SA`:`${a.sort==='new'?'Newest first.':low?'Lowest critics’ score first.':'Ordered by critics’ scores and how well known each one is.'} Scores are Rotten Tomatoes, from <a href="https://en.wikipedia.org" target="_blank" rel="noopener">Wikipedia</a>, CC BY-SA`}</p>`;n.k=k;arts(n);n.scrollIntoView({block:'start',behavior:'smooth'});return true
+  }catch{n.innerHTML='<p>I can’t reach the movie database right now. Check your connection and ask again.</p>';return true}}
+async function showMore(b){const n=b.closest('.it'),k=n.k;if(!k)return;b.disabled=true;b.textContent='Loading…';
+  try{const l=await nextPicks(k),at=k.all.length;k.all.push(...l);n.querySelector('.pks').insertAdjacentHTML('beforeend',l.map((o,i)=>pickRow(o,at+i)).join(''));arts(n);if(!l.length||!(k.left.length||k.spare.length))b.parentElement.remove();else{b.disabled=false;b.textContent='Show more'}}catch{b.disabled=false;b.textContent='Try again'}}
+
 // ============ dropdown ============
 function combo(inp,box,pick){
   let t,ctl,items=[],at=-1,live='';
@@ -356,7 +425,7 @@ function combo(inp,box,pick){
     box.innerHTML=items.map((x,i)=>{const m=lib.get(x.id);return`<button type="button" role="option" id="${box.id}-${i}" data-i="${i}" aria-selected="${i===at}">${poster(x)}<span><strong>${esc(x.t)}</strong><span class="s">${esc(x.y)}, ${KIND[x.k]}${rated(m)?', '+verdict(m.r)[0].toLowerCase():m?.s==='want'?', saved for later':''}</span></span><span class="d" style="--c:${rated(m)?sv(m.r):''}">${rated(m)?fmt(m.r):''}</span></button>`}).join('')+(msg?`<p class="s">${msg}</p>`:'');
     box.hidden=!box.innerHTML;inp.setAttribute('aria-expanded',String(!box.hidden));at>=0?inp.setAttribute('aria-activedescendant',box.id+'-'+at):inp.removeAttribute('aria-activedescendant');arts(box)};
   const none=q=>`Nothing found for “${esc(q)}”. Check the spelling.`;
-  const run=()=>{const q=inp.value.trim();live=q;at=-1;clearTimeout(t);ctl?.abort();items=local(q).slice(0,7);
+  const run=()=>{const q=inp.value.trim();live=q;at=-1;clearTimeout(t);ctl?.abort();if(!IN&&box.id==='bd'&&parseAsk(q)?.sure&&!local(q).some(x=>fit(x,q)>=70)){items=[];return show('Press Ask and I’ll look it up.')}items=local(q).slice(0,7);
     if(IN||norm(q).length<2)return show(!items.length&&q.length>1?(box.id==='bd'?'Press Ask and I’ll look it up.':none(q)):'');
     show(items.length<3?'Searching…':'');
     t=setTimeout(async()=>{ctl=new AbortController();try{const w=await webFind(q,ctl.signal);if(live!==q)return;const keep=at>=0?items[at]:null,i=new Map([...items,...w].map((x,n)=>[x.id,[x,fit(x,q)+(lib.has(x.id)?12:0)-n*.6]]));let l=[...i.values()].sort((a,b)=>b[1]-a[1]);const near=l.filter(a=>a[1]>12);if(near.length>2)l=near;items=l.map(a=>a[0]).slice(0,9);at=keep?items.indexOf(keep):-1;show(items.length?'':none(q))}catch(e){if(e.name!=='AbortError'&&live===q)show('Can’t reach the movie database. Showing built-in titles only.')}},230)};
@@ -506,6 +575,7 @@ document.addEventListener('click',async e=>{
   else if(d.friend!==undefined){ui.friend=d.friend;const f=fr[d.friend];if(f?.items?.length&&!f.items.some(inWorld))ui.world=ui.world==='s'?'m':'s';render();scrollTo(0,0)}
   else if(d.fsort){ui.fsort=d.fsort;render()}
   else if(d.fr)friendTap(b,d.fr);
+  else if('picks' in d)showMore(b);
   else if('pair' in d)pair();
   else if('pull' in d)pullSlack(true);
   else if('unslack' in d){ls('rw-slack','');render();toast('Slack disconnected')}
