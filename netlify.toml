@@ -1,0 +1,10 @@
+# Plain static site: no build step, serve this folder as it is.
+[build]
+  publish = "."
+  command = ""
+
+# Always check for a newer version of the app when it opens.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
