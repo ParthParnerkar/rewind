@@ -1,7 +1,14 @@
-# Plain static site: no build step, serve this folder as it is.
+# The app itself is plain files in site/. The Slack bot is in netlify/functions/.
 [build]
-  publish = "."
+  publish = "site"
   command = ""
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
 
 # Always check for a newer version of the app when it opens.
 [[headers]]

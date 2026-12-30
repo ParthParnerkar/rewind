@@ -2,7 +2,7 @@
 // ============ helpers ============
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const IN=!!window.claude?.use;               // true only while running inside Claude, where outside sites are blocked
-const VERSION='1.1, 30 Dec 2026';            // shown at the bottom of Stats
+const VERSION='1.2, 30 Dec 2026';            // shown at the bottom of Stats
 const YEAR=new Date().getFullYear();
 const KIND={h:'Movie',b:'Bollywood',t:'TV show'};
 const GENRES=['Action','Animation','Comedy','Crime','Drama','Fantasy','Horror','Musical','Romance','Sci-Fi','Thriller'];
@@ -272,7 +272,7 @@ function stats(){
     const t={};seen.forEach(x=>(x.likeT||[]).forEach(k=>t[k]=(t[k]||0)+1));const tl=Object.entries(t).sort((a,b)=>b[1]-a[1]).slice(0,6);
     if(tl.length)h+=`<section><h2>What wins you over</h2><div class="tags">${tl.map(([k,n])=>`<button data-stat="t:${esc(k)}">${esc(k)}, ${n}</button>`).join('')}</div></section>`;
   }else h+=`<p class="s">Score a few titles and your averages show up here.</p>`;
-  h+=`<section><h2>Your data</h2><div class="panel"><p>${IN?'Your list is saved privately to your Claude account.':'Your list is saved on this phone, in this app. Keep a backup in case you change phones.'}</p><div class="acts">${IN?'':'<button class="alt" data-backup>Save backup file</button>'}<button class="alt" data-copy>Copy backup</button></div><label class="s" for="rest">To restore, paste a backup here${IN?'':' or choose the file'}.</label><textarea id="rest" rows="2" placeholder="Paste backup"></textarea><div class="acts">${IN?'':'<input type="file" id="file" accept=".json,application/json,text/plain" aria-label="Backup file">'}<button class="go" data-restore>Restore</button></div></div></section>`;
+  h+=slackPanel()+`<section><h2>Your data</h2><div class="panel"><p>${IN?'Your list is saved privately to your Claude account.':'Your list is saved on this phone, in this app. Keep a backup in case you change phones.'}</p><div class="acts">${IN?'':'<button class="alt" data-backup>Save backup file</button>'}<button class="alt" data-copy>Copy backup</button></div><label class="s" for="rest">To restore, paste a backup here${IN?'':' or choose the file'}.</label><textarea id="rest" rows="2" placeholder="Paste backup"></textarea><div class="acts">${IN?'':'<input type="file" id="file" accept=".json,application/json,text/plain" aria-label="Backup file">'}<button class="go" data-restore>Restore</button></div></div></section>`;
   if(!IN&&!alone())h+=`<section><h2>Put it on your Home Screen</h2><div class="panel"><ol><li>In Safari, tap Share.</li><li>Choose “Add to Home Screen”, then Add.</li><li>Open Rewind from the new icon and use it there.</li></ol><p class="s">The Home Screen app keeps its own list, separate from Safari. If you already scored titles here, copy a backup first.</p></div></section>`;
   h+=`<p class="s" style="margin-top:28px">${IN?'Covers load in the version you open in Safari.':'Movie covers, plots and cast come from <a href="https://en.wikipedia.org" target="_blank" rel="noopener">Wikipedia</a>. Show covers and details come from <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVMaze</a>. Text is under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA</a>.'}</p><p class="s" style="margin-top:10px">Rewind ${VERSION}</p>`;
   return`<div class="w">${h}</div>`}
@@ -385,6 +385,37 @@ async function restore(text){
   if(store===localStore)try{store.save()}catch(e){return oops(e)}
   render();toast(`${n} titles restored`)}
 
+// ============ movies typed in Slack ============
+let pulling=false;
+const slackKey=()=>ls('rw-slack')||'';
+async function slackCall(body){const r=await fetch('api/inbox',{method:body?'POST':'GET',cache:'no-store',headers:{'content-type':'application/json',authorization:'Bearer '+slackKey()},body:body&&JSON.stringify(body)});const o=await r.json().catch(()=>({}));if(!r.ok)throw{code:o.error||'http_'+r.status};return o}
+async function pullSlack(tell){
+  if(IN||pulling||!ready||!slackKey())return;pulling=true;
+  try{
+    const{ops=[]}=await slackCall();
+    if(!ops.length){if(tell)toast('Nothing new from Slack');return}
+    const before=new Map(lib),names=[];
+    for(const o of ops){
+      if(o.type==='undo'){const x=[...lib.values()].find(x=>x.slack===o.of);if(x){if(x.old)lib.set(x.id,x.old);else lib.delete(x.id);names.push(x.t+' taken back')}continue}
+      const i=o.item||{};if(!good(i)||!Number.isInteger(i.y)||!(o.r>=0&&o.r<=10))continue;
+      const e=adopt({id:i.k+'-'+slug(i.t,i.y),t:String(i.t).slice(0,150),y:i.y,k:i.k,g:GENRES.includes(i.g)?i.g:'Drama',w:'',img:http(i.img),ref:String(i.ref||'').slice(0,200)});
+      const was=lib.get(e.id);if(was?.slack===o.id)continue;
+      const n={...(was||{}),...core(e),s:'watched',r:o.r,at:was?.s==='watched'?was.at:o.at||Date.now(),slack:o.id};
+      if(!n.ref&&i.ref)n.ref=String(i.ref);if(!n.img&&http(i.img))n.img=i.img;
+      if(o.note)n.note=was?.note&&was.note!==o.note?was.note+'\n'+String(o.note):String(o.note);
+      delete n.old;if(was){const{old,...w}=was;n.old=w}
+      lib.set(n.id,n);names.push(`${n.t}, ${fmt(n.r)}`)}
+    try{store.save()}catch(e){lib=before;oops(e);return}
+    await slackCall({done:ops[ops.length-1].id}).catch(()=>{});       // if this fails the same ones come again and are skipped
+    if(names.length){dlg.open||botD.open||lst.open?refresh():render();toast(names.length===1?'From Slack: '+names[0]:names.length+' updates from Slack')}
+  }catch(e){if(e.code==='not_paired'){ls('rw-slack','');toast('Slack needs connecting again. Open Stats.')}else if(tell)toast('Couldn’t reach Slack updates. Try again in a minute.')}
+  finally{pulling=false}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pullSlack()});
+const slackPanel=()=>IN?'':`<section><h2>Add from Slack</h2><div class="panel">${slackKey()?'<p>Connected. Type a title and score in your Slack channel, like <strong>Interstellar, 10</strong>, then open Rewind.</p><div class="acts"><button class="go" data-pull>Check now</button><button class="alt" data-unslack>Disconnect</button></div>':'<p>Type <strong>connect</strong> in your Slack channel, then enter the code you get back.</p><label class="s" for="code">Code from Slack</label><input id="code" maxlength="12" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="8 letters and numbers"><div class="acts"><button class="go" data-pair>Connect</button></div>'}</div></section>`;
+async function pair(){const c=$('#code').value.trim();if(!c)return toast('Enter the code from Slack first.');
+  try{const{key}=await slackCall({pair:c});if(!ls('rw-slack',key))return oops({code:'quota_exceeded'});render();toast('Connected to Slack');setTimeout(()=>pullSlack(),900)}
+  catch(e){toast(e.code==='bad_code'?'That code didn’t work. Type “connect” in Slack for a new one.':e.code==='not_set_up'?'The Slack bot isn’t set up yet.':'Couldn’t connect. Check your connection and try again.')}}
+
 // ============ taps ============
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b||tb.contains(b))return;const d=b.dataset,s=ui.sheet,x=s&&get(s.id),m=s&&lib.get(s.id);
@@ -397,6 +428,9 @@ document.addEventListener('click',async e=>{
   else if('bot' in d)openBot();
   else if(d.say)askText(d.say);
   else if(d.stat){statKey=d.stat;drawStat();if(!lst.open)lst.showModal();lst.scrollTop=0}
+  else if('pair' in d)pair();
+  else if('pull' in d)pullSlack(true);
+  else if('unslack' in d){ls('rw-slack','');render();toast('Slack disconnected')}
   else if('close' in d)b.closest('dialog').close();
   else if(d.open)openSheet(d.open,'info');
   else if(d.rate)openSheet(d.rate,'rate');
@@ -424,7 +458,7 @@ let pend=null;
 async function start(d){
   if(d?.tab&&ICON[d.tab])Object.assign(ui,{tab:d.tab,world:d.world==='s'?'s':'m',lib:d.lib||'rank'});pend=d?.sheet?.d?.likeT?d.sheet:null;
   document.querySelector('claude-share').hidden=!IN;document.body.classList.toggle('in',IN);combo($('#q'),$('#qd'),x=>openSheet(x.id,'info'));
-  if(!IN){store=localStore;store.load(l=>{for(const o of l)if(good(o))lib.set(o.id,tidy(o));ready=true});if(lib.size&&!d?.tab)ui.tab='library';render();if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});return}
+  if(!IN){store=localStore;store.load(l=>{for(const o of l)if(good(o))lib.set(o.id,tidy(o));ready=true});if(lib.size&&!d?.tab)ui.tab='library';render();if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});pullSlack();return}
   render();const slow=setTimeout(()=>{if(!ready)note('Your saved list can’t be reached yet. You can still browse.')},10000);
   try{store=await cloudStore()}catch{store=null}
   if(!store){clearTimeout(slow);ready=true;note('Saving isn’t available in this view, so changes last until you close it.');return render()}
