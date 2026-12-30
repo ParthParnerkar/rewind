@@ -1,5 +1,5 @@
 // Keeps the app itself available offline. Always tries the newest version first.
-const C='rewind-4',F=['./','index.html','app.js','catalog.js','manifest.webmanifest','icon-180.png'];
+const C='rewind-5',F=['./','index.html','app.js','catalog.js','manifest.webmanifest','icon-180.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F)))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==C).map(n=>caches.delete(n)))).then(()=>clients.claim())));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;
