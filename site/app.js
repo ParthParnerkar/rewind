@@ -20,7 +20,7 @@ const baseMap=new Map(base.map(x=>[x.id,x]));
 
 // ============ state ============
 let lib=new Map(),found=new Map(),ready=false;
-const ui={tab:'movies',world:'m',lib:'rank',kind:'all',genre:'',era:'',sort:'top',n:30,sheet:null,friend:'',fsort:'top'};
+const ui={tab:'movies',world:'m',lib:'rank',kind:'all',genre:'',era:'',sort:'top',n:30,sheet:null,friend:'',fsort:'top',ost:'all',on:30};
 const get=id=>lib.get(id)||found.get(id)||baseMap.get(id);
 const all=()=>{const m=new Map(base.map(x=>[x.id,x]));for(const[i,x]of found)m.set(i,x);for(const[i,x]of lib)m.set(i,{...m.get(i),...x});return[...m.values()]};
 const rated=x=>x?.s==='watched'&&typeof x.r==='number';
@@ -211,9 +211,10 @@ const worlds=()=>{const c=w=>[...lib.values()].filter(x=>x.s==='watched'&&(x.k==
 const opts=(a,v)=>a.map(([k,t])=>`<option value="${k}" ${k===v?'selected':''}>${t}</option>`).join('');
 const say=x=>x.like||x.note||(x.likeT?.length?'Liked: '+x.likeT.join(', ').toLowerCase():'');
 const sc=x=>rated(x)?`<span class="sc" style="--c:${sv(x.r)}"><span class="d">${fmt(x.r)}</span></span>`:x.s==='want'?'<span></span>':'<span class="sc"><span class="add">Score</span></span>';
-const row=(x,n,sec)=>`<button class="row" data-open="${esc(x.id)}"><span class="n">${n}</span>${poster(x)}<span><strong>${esc(x.t)}</strong><span class="s">${esc(x.y)}, ${sec?esc(x.g):KIND[x.k]}</span>${seasonNote(x)?`<span class="s ssn">${seasonNote(x)}</span>`:''}${say(x)?`<span class="s say">${esc(say(x))}</span>`:''}</span>${sc(x)}</button>`;
+const row=(x,n)=>`<button class="row" data-open="${esc(x.id)}"><span class="n">${n}</span>${poster(x)}<span><strong>${esc(x.t)}</strong><span class="s">${esc(x.y)}, ${KIND[x.k]}</span>${seasonNote(x)?`<span class="s ssn">${seasonNote(x)}</span>`:''}${say(x)?`<span class="s say">${esc(say(x))}</span>`:''}</span>${sc(x)}</button>`;
+const crow=(x,n)=>`<button class="crow" data-open="${esc(x.id)}"><span class="cp">${poster(x)}<span class="n">${n}</span></span><span><strong>${esc(x.t)}</strong><span class="s">${esc(x.y)}</span>${rated(x)?`<span class="d" style="--c:${sv(x.r)}">${fmt(x.r)}</span>`:'<span class="s">No score yet</span>'}</span></button>`;
 const KSVG='<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 27C6 26 5 17 12 15 12 7 22 5 25 10 31 6 39 11 37 17 44 19 43 28 36 28 35 34 28 36 25 33 20 37 13 34 13 27Z" fill="#fff6e2"/><path d="M13 27c1 3 5 4 8 2m4 4c4 1 9-1 11-5" stroke="#e9bd69" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="20.500" cy="19.500" r="2.300" fill="#2b0a05"/><circle cx="29.500" cy="19.500" r="2.300" fill="#2b0a05"/><path d="M21.500 24.500q3.500 3 7 0" stroke="#2b0a05" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
-const ICON={movies:'<svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="12" rx="2.500"/><path d="M3 9 20 4.500M8 7.700l2.500-3M14 6l2.500-3M3 9l-.8-3L18.500 1.800"/></svg>',shows:'<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="m8 2.500 4 4.500 4-4.500"/></svg>',library:'<svg viewBox="0 0 24 24"><path d="m12 3 2.700 5.700 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3 1.200-6.200L3 9.500l6.300-.8Z"/></svg>',stats:'<svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg>'};
+const ICON={movies:'<svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="12" rx="2.500"/><path d="M3 9 20 4.500M8 7.700l2.500-3M14 6l2.500-3M3 9l-.8-3L18.500 1.800"/></svg>',shows:'<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="m8 2.500 4 4.500 4-4.500"/></svg>',library:'<svg viewBox="0 0 24 24"><path d="m12 3 2.700 5.700 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3 1.200-6.200L3 9.500l6.300-.8Z"/></svg>',music:'<svg viewBox="0 0 24 24"><path d="M9 18V5.500L20 3v12.500"/><circle cx="6.200" cy="18" r="2.800"/><circle cx="17.200" cy="15.500" r="2.800"/></svg>',stats:'<svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg>'};
 
 // ============ screens ============
 const day=new Date().toDateString();
@@ -273,7 +274,7 @@ function statList(key){
   return['You liked: '+v.toLowerCase(),seen.filter(x=>x.likeT?.includes(v))]}
 const lst=$('#lst');let statKey='';
 function drawStat(){const[t,l]=statList(statKey),n=l.length,msg=lst.contains(tb);lst.dataset.w=ui.world;
-  lst.innerHTML=`<button class="x" data-close aria-label="Close">×</button><div class="lw"><h2>${esc(t)}</h2><p class="s">${n} ${ui.world==='s'?n===1?'show':'shows':n===1?'movie':'movies'}</p>${!n?'<p>Nothing here any more.</p>':ui.world==='s'?l.map((x,i)=>row(x,i+1)).join(''):[['b','Bollywood'],['h','Hollywood']].map(([k,t])=>{const p=l.filter(x=>x.k===k);return`<section class="ind"><h3>${t} <span>${p.length}</span></h3>${p.length?p.map((x,i)=>row(x,i+1,true)).join(''):`<p class="s">No ${t} movies here yet.</p>`}</section>`}).join('')}</div>`;if(msg)lst.append(tb);arts(lst)}
+  lst.innerHTML=`<button class="x" data-close aria-label="Close">×</button><div class="lw"><h2>${esc(t)}</h2><p class="s">${n} ${ui.world==='s'?n===1?'show':'shows':n===1?'movie':'movies'}</p>${!n?'<p>Nothing here any more.</p>':ui.world==='s'?l.map((x,i)=>row(x,i+1)).join(''):`<div class="two">${[['b','Bollywood'],['h','Hollywood']].map(([k,t])=>{const p=l.filter(x=>x.k===k);return`<section class="ind"><h3>${t} <span>${p.length}</span></h3>${p.length?p.map((x,i)=>crow(x,i+1)).join(''):'<p class="s">None here yet.</p>'}</section>`}).join('')}</div>`}</div>`;if(msg)lst.append(tb);arts(lst)}
 function stats(){
   const seen=[...lib.values()].filter(x=>x.s==='watched'&&inWorld(x)),r=seen.filter(rated),avg=l=>l.reduce((a,x)=>a+x.r,0)/l.length,N=(n,t,x,k)=>`<button data-stat="${k}" ${seen.length&&n!==0&&n!=='–'?'':'disabled'} style="--x:${x}"><span class="d">${n}</span><span class="s">${t}</span></button>`;
   let h=`${worlds()}<div class="nums">${N(seen.length,'watched','#f0c65f','all')}${N(r.length?avg(r).toFixed(1):'–','average','#7fcfae','avg')}${N(r.filter(x=>x.r>=8.5).length,'loved','var(--a)','loved')}</div>`;
@@ -290,10 +291,10 @@ function stats(){
   h+=`<p class="s" style="margin-top:28px">${IN?'Covers load in the version you open in Safari.':'Movie covers, plots and cast come from <a href="https://en.wikipedia.org" target="_blank" rel="noopener">Wikipedia</a>. Show covers and details come from <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVMaze</a>. Text is under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA</a>.'}</p><p class="s" style="margin-top:10px">Rewind ${VERSION}</p>`;
   return`<div class="w">${h}</div>`}
 function render(){
-  document.body.dataset.w=ui.world;dot();
-  $('#nav').innerHTML=[['movies','Movies'],['shows','Shows'],0,['library','My list'],['stats','Stats']].map(a=>a?`<button data-tab="${a[0]}" ${ui.tab===a[0]?'aria-current="page"':''}>${ICON[a[0]]}${a[1]}</button>`:`<button class="bot" data-bot aria-label="Ask Kernel for a synopsis"><span class="kern">${KSVG}</span>Kernel</button>`).join('');
-  $('#view').innerHTML=(home()?homeView:ui.tab==='stats'?stats:ui.tab==='friends'?friendsView:library)();
-  if(home()){growGrid(true);flow()}
+  document.body.dataset.w=ui.tab==='music'?'o':ui.world;document.body.classList.toggle('mus',ui.tab==='music');dot();
+  $('#nav').innerHTML=[['movies','Movies'],['shows','Shows'],['music','Music'],0,['library','My list'],['stats','Stats']].map(a=>a?`<button data-tab="${a[0]}" ${ui.tab===a[0]?'aria-current="page"':''}>${ICON[a[0]]}${a[1]}</button>`:`<button class="bot" data-bot aria-label="Ask Kernel for a synopsis"><span class="kern">${KSVG}</span>Kernel</button>`).join('');
+  $('#view').innerHTML=(home()?homeView:ui.tab==='stats'?stats:ui.tab==='friends'?friendsView:ui.tab==='music'?musicView:library)();
+  if(home()){growGrid(true);flow()}if(ui.tab==='music')musicOn();
   arts();snap()}
 // after a save, refresh the badges on Discover without losing the place on the page
 function refresh(){if(lst.open){const y=lst.scrollTop;drawStat();lst.scrollTop=y}if(!home())return render();document.querySelectorAll('.plus').forEach(b=>{const m=lib.get(b.dataset.rate),s=b.firstElementChild;s.className=rated(m)?'d':'';s.style.setProperty('--c',rated(m)?sv(m.r):'');s.textContent=rated(m)?fmt(m.r):'+'})}
@@ -337,6 +338,7 @@ function draw(){
     ${m?mine('What I liked',m.like,m.likeT)+mine('What didn’t work',m.bad,m.badT)+mine('The plot, in my words',m.plot)+mine('My notes',m.note):''}
     ${friendScores(id)}
     ${w&&(m.d||m.upto)?`<p class="s">${[m.upto&&'Seen up to: '+esc(m.upto),m.d&&'Watched '+esc(new Date(m.d+'T12:00').toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'}))].filter(Boolean).join('. ')}</p>`:''}
+    ${x.k!=='t'&&!IN?`<div><button class="alt" data-ost="${esc(id)}">Listen to the soundtrack</button></div>`:''}
     <div id="facts">${IN&&!infoMem.has(id)?'<h3>Plot</h3><button class="alt" data-facts>Look up the plot and cast</button>':'<p class="s">Getting the plot and cast…</p>'}</div>
     ${m?`<div><button class="txt" data-del>${w?'Remove from my list':'Remove from Watch later'}</button></div>`:''}</div>
     <div class="foot"><button class="go" data-edit>${v?'Edit score and notes':w?'Score it':'I’ve seen it'}</button>${m?'':'<button class="alt" data-keep>Watch later</button>'}</div>`;
@@ -449,19 +451,19 @@ async function showMore(b){const n=b.closest('.it'),k=n.k;if(!k)return;b.disable
   try{const l=await nextPicks(k),at=k.all.length;k.all.push(...l);n.querySelector('.pks').insertAdjacentHTML('beforeend',l.map((o,i)=>pickRow(o,at+i)).join(''));arts(n);if(!l.length||!(k.left.length||k.spare.length))b.parentElement.remove();else{b.disabled=false;b.textContent='Show more'}}catch{b.disabled=false;b.textContent='Try again'}}
 
 // ============ dropdown ============
-function combo(inp,box,pick){
+function combo(inp,box,pick,only=()=>true){
   let t,ctl,items=[],at=-1,live='';
   const show=(msg='')=>{const q=inp.value.trim();if(!q){box.hidden=true;inp.setAttribute('aria-expanded','false');return}
     box.innerHTML=items.map((x,i)=>{const m=lib.get(x.id);return`<button type="button" role="option" id="${box.id}-${i}" data-i="${i}" aria-selected="${i===at}">${poster(x)}<span><strong>${esc(x.t)}</strong><span class="s">${esc(x.y)}, ${KIND[x.k]}${rated(m)?', '+verdict(m.r)[0].toLowerCase():m?.s==='want'?', saved for later':''}</span></span><span class="d" style="--c:${rated(m)?sv(m.r):''}">${rated(m)?fmt(m.r):''}</span></button>`}).join('')+(msg?`<p class="s">${msg}</p>`:'');
     box.hidden=!box.innerHTML;inp.setAttribute('aria-expanded',String(!box.hidden));at>=0?inp.setAttribute('aria-activedescendant',box.id+'-'+at):inp.removeAttribute('aria-activedescendant');arts(box)};
   const none=q=>`Nothing found for “${esc(q)}”. Check the spelling.`;
-  const run=()=>{const q=inp.value.trim();live=q;at=-1;clearTimeout(t);ctl?.abort();if(!IN&&box.id==='bd'&&parseAsk(q)?.sure&&!local(q).some(x=>fit(x,q)>=70)){items=[];return show('Press Ask and I’ll look it up.')}items=local(q).slice(0,7);
+  const run=()=>{const q=inp.value.trim();live=q;at=-1;clearTimeout(t);ctl?.abort();if(!IN&&box.id==='bd'&&parseAsk(q)?.sure&&!local(q).some(x=>fit(x,q)>=70)){items=[];return show('Press Ask and I’ll look it up.')}items=local(q).filter(only).slice(0,7);
     if(IN||norm(q).length<2)return show(!items.length&&q.length>1?(box.id==='bd'?'Press Ask and I’ll look it up.':none(q)):'');
     show(items.length<3?'Searching…':'');
-    t=setTimeout(async()=>{ctl=new AbortController();try{const w=await webFind(q,ctl.signal);if(live!==q)return;const keep=at>=0?items[at]:null,i=new Map([...items,...w].map((x,n)=>[x.id,[x,fit(x,q)+(lib.has(x.id)?12:0)-n*.6]]));let l=[...i.values()].sort((a,b)=>b[1]-a[1]);const near=l.filter(a=>a[1]>12);if(near.length>2)l=near;items=l.map(a=>a[0]).slice(0,9);at=keep?items.indexOf(keep):-1;show(items.length?'':none(q))}catch(e){if(e.name!=='AbortError'&&live===q)show('Can’t reach the movie database. Showing built-in titles only.')}},230)};
+    t=setTimeout(async()=>{ctl=new AbortController();try{const w=(await webFind(q,ctl.signal)).filter(only);if(live!==q)return;const keep=at>=0?items[at]:null,i=new Map([...items,...w].map((x,n)=>[x.id,[x,fit(x,q)+(lib.has(x.id)?12:0)-n*.6]]));let l=[...i.values()].sort((a,b)=>b[1]-a[1]);const near=l.filter(a=>a[1]>12);if(near.length>2)l=near;items=l.map(a=>a[0]).slice(0,9);at=keep?items.indexOf(keep):-1;show(items.length?'':none(q))}catch(e){if(e.name!=='AbortError'&&live===q)show('Can’t reach the movie database. Showing built-in titles only.')}},230)};
   const choose=x=>{clearTimeout(t);ctl?.abort();live='';items=[];inp.value='';box.hidden=true;inp.setAttribute('aria-expanded','false');inp.blur();pick(x)};
   inp.addEventListener('input',run);inp.addEventListener('focus',()=>inp.value&&run());
-  inp.addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){if(!items.length)return;e.preventDefault();at=(at+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;show()}else if(e.key==='Enter'&&items.length&&(at>=0||box.id==='qd')){e.preventDefault();choose(items[Math.max(at,0)])}else if(e.key==='Escape'&&!box.hidden){e.preventDefault();box.hidden=true}});
+  inp.addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){if(!items.length)return;e.preventDefault();at=(at+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;show()}else if(e.key==='Enter'&&items.length&&(at>=0||box.id!=='bd')){e.preventDefault();choose(items[Math.max(at,0)])}else if(e.key==='Escape'&&!box.hidden){e.preventDefault();box.hidden=true}});
   box.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')e.preventDefault()});
   box.addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b){e.stopPropagation();choose(items[+b.dataset.i])}});
   document.addEventListener('pointerdown',e=>{if(!box.contains(e.target)&&e.target!==inp)box.hidden=true})}
@@ -591,6 +593,51 @@ document.addEventListener('submit',async e=>{
     if(id==='fn'){const o=await frCall({do:'rename',name});me.name=o.name;ls('rw-me',me);toast('Name saved')}
   }catch(e){ferr(id==='fj'&&slackKey()&&e.code==='bad_code'?{code:'slack'}:e)}finally{b.disabled=false}});
 
+// ============ soundtracks ============
+// The exact album comes from MusicBrainz, an open music database. If it has no match, the buttons search by title instead.
+let mbQ=Promise.resolve();
+const mb=path=>mbQ=mbQ.catch(()=>{}).then(async()=>{for(let i=0;;i++){let r;try{r=await fetch('https://musicbrainz.org/ws/2/'+path+'&fmt=json')}catch(e){if(i>2)throw e}
+  await sleep(1100+i*900);if(r?.ok)return r.json();if(r&&r.status!==503&&r.status!==429)throw Error('http '+r.status);if(i>3)throw Error('busy')}});      // it allows one question a second
+const FILL=/\b(the|a|an|original|official|motion|picture|pictures|film|movie|soundtrack|soundtracks|score|ost|music|musical|songs|album|from|by|of|in|to|and|inspired|deluxe|expanded|complete|extended|special|collectors|anniversary|edition|version|hindi|cast|recording|feature)\b/g;
+const bareOst=t=>norm(t).replace(FILL,' ').replace(/\s+/g,' ').trim()||norm(t);
+function pickAlbums(groups,x){                                  // only a real title match counts, so another album with a similar name is never used
+  const t=bareOst(x.t);return groups.map(g=>{const b=bareOst(g.title),rest=b.startsWith(t+' ')?b.slice(t.length+1):'';let s=b===t?100:/^(awesome mix|vol(ume)? ?\d*|\d{4}$)/.test(rest)?70:0;
+    if(s){if(/\b(remix|remixes|karaoke|tribute|piano|live|instrumental|lofi|lullaby|sketchbook)\b/i.test(g.title))s-=60;if(g['primary-type']!=='Album')s-=25;s+=Math.min(g.count||0,9);const y=+(g['first-release-date']||'').slice(0,4);if(y===x.y)s+=6}return[g,s]}).filter(a=>a[1]>40).sort((a,b)=>b[1]-a[1]).map(a=>a[0])}
+const ostMem=new Map(Object.entries(ls('rw-ost')||{})),ostBusy=new Map();
+function album(x){                                               // -> {sp, yt, by} with whatever could be found
+  const c=ostMem.get(x.id);if(c&&Date.now()-c.at<(c.sp&&c.yt?90:7)*864e5)return Promise.resolve(c);if(ostBusy.has(x.id))return ostBusy.get(x.id);
+  const p=(async()=>{const q=x.t.replace(/["\\]/g,' ').trim(),r=await mb(`release-group?query=${encodeURIComponent(`releasegroup:"${q}" AND secondarytype:soundtrack AND firstreleasedate:[${x.y-1} TO ${x.y+2}]`)}&limit=25`),o={at:Date.now(),sp:'',yt:'',by:''};
+    for(const g of pickAlbums(r['release-groups']||[],x).slice(0,2)){
+      const l=await mb(`release?release-group=${g.id}&inc=url-rels&limit=50`),u=(l.releases||[]).flatMap(a=>(a.relations||[]).filter(v=>!v.ended).map(v=>v.url?.resource||''));
+      o.sp||=u.map(v=>v.match(/^https:\/\/open\.spotify\.com\/album\/(\w{22})/)?.[1]).find(Boolean)||'';o.yt||=u.map(v=>v.match(/^https:\/\/(?:music|www)\.youtube\.com\/playlist\?list=([\w-]{10,60})/)?.[1]).find(Boolean)||'';
+      if(!o.by){const n=(g['artist-credit']||[]).map(a=>a.name+(a.joinphrase||'')).join('').trim();if(!/^various artists$/i.test(n))o.by=n.slice(0,120)}if(o.sp&&o.yt)break}
+    ostMem.set(x.id,o);while(ostMem.size>300)ostMem.delete(ostMem.keys().next().value);ls('rw-ost',Object.fromEntries(ostMem));return o})().finally(()=>ostBusy.delete(x.id));
+  ostBusy.set(x.id,p);return p}
+const OSTS=new Map((window.OST||'').split('\n').filter(Boolean).map(l=>{const[t,y,sp,yt,by]=l.split('|');return[norm(t),{y:+y,sp,yt,by}]}));      // built in, so these open at once
+const known1=x=>{const o=OSTS.get(norm(x.t));return o&&x.k!=='t'&&Math.abs(o.y-x.y)<2?o:null};
+const spLink=(x,o)=>o?.sp?'https://open.spotify.com/album/'+o.sp:`https://open.spotify.com/search/${encodeURIComponent(x.t+(x.k==='b'?'':' soundtrack'))}/albums`;
+const ytLink=(x,o)=>o?.yt?'https://www.youtube.com/playlist?list='+o.yt:`https://www.youtube.com/results?search_query=${encodeURIComponent(`${x.t} ${x.y} ${x.k==='b'?'full album songs':'full soundtrack'}`)}`;
+const ostD=$('#ost');let ostId='';
+async function openOst(id){
+  const x=get(id);if(!x)return;ostId=id;
+  const paint=(o,msg)=>{if(ostId!==id)return;const B=(k,name,href)=>`<a class="btn ${k==='sp'?'go':'alt'}" href="${esc(href)}" target="_blank" rel="noopener">${o?.[k]?'Open on':'Search'} ${name}</a>`;$('#ob').innerHTML=`${o?.by?`<p>Music by ${esc(o.by)}</p>`:''}<div class="lk">${B('sp','Spotify',spLink(x,o))}${B('yt','YouTube',ytLink(x,o))}</div><p class="s" role="status">${msg}</p>`};
+  ostD.innerHTML=`<button class="x" data-close aria-label="Close">×</button><div class="ow"><span class="bk">${poster(x)}</span>${poster(x)}<h2>${esc(x.t)}</h2><p class="s">${esc(x.y)}, ${KIND[x.k]}</p><div id="ob"></div><button class="txt2" data-open="${esc(id)}">See the movie</button></div>`;
+  const own=known1(x),c=own||ostMem.get(id),done=o=>o.sp&&o.yt?'Both go straight to the album.':o.sp||o.yt?`Only the ${o.sp?'Spotify':'YouTube'} album was found, so the other one searches for it.`:'No exact album found, so these search for it.';paint(c,c?done(c):'Finding the exact album… You can already search for it.');
+  if(!ostD.open)ostD.showModal();ostD.scrollTop=0;arts(ostD);if(own)return;
+  try{const o=await album(x);paint(o,done(o))}catch{paint(c,'Couldn’t look up the exact album right now, so these search for it.')}}
+ostD.addEventListener('close',()=>{ostId='';ostD.innerHTML=''});
+const HITS=['Interstellar|2014','Zindagi Na Milegi Dobara|2011','Titanic|1997','Dhurandhar|2025','Guardians of the Galaxy|2014','Yeh Jawaani Hai Deewani|2013','La La Land|2016','Rockstar|2011','Inception|2010','Kal Ho Naa Ho|2003','The Lion King|1994','Aashiqui 2|2013','The Greatest Showman|2017','Rang De Basanti|2006','Black Panther|2018','Jab We Met|2007','Pulp Fiction|1994','Dil Chahta Hai|2001','Frozen|2013','Om Shanti Om|2007','Spider-Man: Into the Spider-Verse|2018','Ae Dil Hai Mushkil|2016','Barbie|2023','Lagaan|2001','Gladiator|2000','Kabir Singh|2019','The Dark Knight|2008','Devdas|2002','Top Gun: Maverick|2022','3 Idiots|2009'];
+const hitAt=new Map(HITS.map((h,i)=>[h,i])),films=base.filter(x=>x.k!=='t').map(x=>[x,hitAt.get(x.t+'|'+x.y)??100+(x.g==='Musical'?0:1000)+hash(x.id)%997]).sort((a,b)=>a[1]-b[1]).map(a=>a[0]);
+const ostCard=x=>`<div class="card">${poster(x,'button',`data-ost="${esc(x.id)}" aria-label="${esc(x.t)} soundtrack"`)}<p>${esc(x.t)}</p><p class="s">${esc(x.y)}</p></div>`;
+const ostList=()=>films.filter(x=>ui.ost==='all'||x.k===ui.ost);
+function musicView(){
+  const mine=[...lib.values()].filter(x=>x.s==='watched'&&x.k!=='t').sort((a,b)=>(b.r??-1)-(a.r??-1)||(b.at||0)-(a.at||0)).slice(0,15),l=ostList();
+  return`<div class="w mv"><h1>Soundtracks</h1><div id="sslot"></div>${mine.length?`<section><h2>From your list</h2><div class="scr ml">${mine.map(ostCard).join('')}</div></section>`:''}<section><h2>Popular movies</h2><div class="chips" role="group" aria-label="Show">${[['all','All movies'],['b','Bollywood'],['h','Hollywood']].map(([k,t])=>`<button data-okind="${k}" aria-pressed="${ui.ost===k}">${t}</button>`).join('')}</div><div class="grid" id="og">${l.slice(0,ui.on).map(ostCard).join('')}</div><div id="om"></div></section><p class="s" style="margin-top:20px">Album details come from <a href="https://musicbrainz.org" target="_blank" rel="noopener">MusicBrainz</a>.</p></div>`}
+let sbox;const ostIO=new IntersectionObserver(es=>{const g=$('#og');if(!g||!es.some(e=>e.isIntersecting))return;const l=ostList(),n=g.children.length;if(n>=l.length)return;ui.on=n+30;g.insertAdjacentHTML('beforeend',l.slice(n,ui.on).map(ostCard).join(''));arts(g);const m=$('#om');ostIO.unobserve(m);ostIO.observe(m)},{rootMargin:'900px'});
+function musicOn(){
+  if(!sbox){sbox=document.createElement('div');sbox.className='find';sbox.innerHTML='<input id="sq" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="sd" aria-label="Search a movie’s soundtrack" placeholder="Type a movie name"><div class="dd" id="sd" role="listbox" hidden></div>';combo(sbox.firstElementChild,sbox.lastElementChild,x=>openOst(x.id),x=>x.k!=='t')}
+  $('#sslot').append(sbox);ostIO.disconnect();ostIO.observe($('#om'))}
+
 // ============ feedback ============
 let fbk={kind:'idea',text:''};
 function openFeedback(){const on=me||slackKey();
@@ -606,7 +653,7 @@ document.addEventListener('submit',async e=>{if(e.target.id!=='ff')return;e.prev
 // ============ taps ============
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b||tb.contains(b))return;const d=b.dataset,s=ui.sheet,x=s&&get(s.id),m=s&&lib.get(s.id);
-  if(d.tab){if(fbD.open)fbD.close();ui.tab=d.tab;ui.friend='';if(home())ui.world=d.tab==='shows'?'s':'m';ui.kind='all';ui.genre=ui.era='';ui.n=30;render();scrollTo(0,0);if(d.tab==='friends')loadFriends()}
+  if(d.tab){if(fbD.open)fbD.close();ui.tab=d.tab;ui.friend='';ui.on=30;if(home())ui.world=d.tab==='shows'?'s':'m';ui.kind='all';ui.genre=ui.era='';ui.n=30;render();scrollTo(0,0);if(d.tab==='friends')loadFriends()}
   else if(d.world){ui.world=d.world;render()}
   else if(d.genre){ui.genre=ui.genre===d.genre?'':d.genre;if(ui.kind==='new'||ui.kind==='soon')ui.kind='all';marks();regrid();const e=$('#everything');if(ui.genre&&e.getBoundingClientRect().top>innerHeight*.55)scrollTo({top:scrollY+e.getBoundingClientRect().top-90,behavior:'smooth'})}
   else if(d.lib){ui.lib=d.lib;render()}
@@ -620,12 +667,14 @@ document.addEventListener('click',async e=>{
   else if(d.fr)friendTap(b,d.fr);
   else if('picks' in d)showMore(b);
   else if('feedback' in d)openFeedback();
+  else if(d.ost)openOst(d.ost);
+  else if(d.okind){ui.ost=d.okind;ui.on=30;render()}
   else if(d.fbk){fbk.kind=d.fbk;b.parentElement.querySelectorAll('button').forEach(c=>c.setAttribute('aria-pressed',String(c===b)))}
   else if('pair' in d)pair();
   else if('pull' in d)pullSlack(true);
   else if('unslack' in d){ls('rw-slack','');render();toast('Slack disconnected')}
   else if('close' in d)b.closest('dialog').close();
-  else if(d.open)openSheet(d.open,'info');
+  else if(d.open){if(ostD.open)ostD.close();openSheet(d.open,'info')}
   else if(d.rate)openSheet(d.rate,'rate');
   else if(d.want){const w=get(d.want),had=lib.get(d.want);if(had)return toast(had.s==='want'?'Already saved for later':'You’ve already seen this one');if(await put({...core(w),s:'want',at:Date.now()}))toast('Saved for later',()=>drop(w.id))}
   else if('pick' in d){const l=[...lib.values()].filter(o=>o.s==='want'&&inWorld(o));openSheet(l[Math.floor(Math.random()*l.length)].id,'info')}
@@ -653,6 +702,8 @@ const regrid=()=>{ui.n=30;if(ui.kind==='new'||ui.kind==='soon'){ui.genre=ui.era=
 document.addEventListener('change',e=>{const i=e.target.id;if(i==='era'){ui.era=e.target.value;regrid()}else if(i==='sort'){ui.sort=e.target.value;render()}else if(i==='f-share'){me.off=!e.target.checked;ls('rw-me',me);share().then(ok=>toast(ok?(me.off?'Your scores are hidden from friends':'Friends can see your scores'):'Couldn’t update that yet. It will try again when you reopen Rewind.'))}});
 
 // ============ start ============
+// opening a page shouldn't put a focus ring on its close button
+for(const d of document.querySelectorAll('dialog')){const show=d.showModal.bind(d);d.tabIndex=-1;d.showModal=()=>{show();d.focus({preventScroll:true})}}
 const hot=window.claude?.hot,note=t=>{$('#note').hidden=!t;$('#note').textContent=t||''};
 function snap(){hot?.snapshot?.(()=>({tab:ui.tab,world:ui.world,lib:ui.lib,sheet:ui.sheet}))}
 let pend=null;
