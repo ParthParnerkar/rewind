@@ -16,7 +16,11 @@ const picture = u => { try { const x = new URL(u); return x.protocol === 'https:
 export function cleanItem(o) {
   if (!o || typeof o.t !== 'string' || !o.t.trim() || !['h', 'b', 't'].includes(o.k) || !/^[\w.~:@+-]{1,120}$/.test(o.id || '')) return null;
   if (typeof o.r !== 'number' || !(o.r >= 0 && o.r <= 10) || !Number.isInteger(o.y) || o.y < 1870 || o.y > 2100) return null;
-  const x = { id: o.id, t: o.t.trim().slice(0, 150), y: o.y, k: o.k, g: GENRES.includes(o.g) ? o.g : 'Drama', r: Math.round(o.r * 2) / 2, at: Number.isFinite(o.at) ? o.at : 0 };
+  const x = { id: o.id, t: o.t.trim().slice(0, 150), y: o.y, k: o.k, g: GENRES.includes(o.g) ? o.g : 'Drama', r: o.k === 't' && o.rs ? Math.round(o.r * 10) / 10 : Math.round(o.r * 2) / 2, at: Number.isFinite(o.at) ? o.at : 0 };
+  if (o.k === 't' && o.sr && typeof o.sr === 'object') {     // season scores, shown under the show
+    const sr = Object.entries(o.sr).filter(([n, r]) => /^[1-9]\d{0,3}$/.test(n) && typeof r === 'number' && r >= 0 && r <= 10).slice(0, 100).map(([n, r]) => [n, Math.round(r * 2) / 2]);
+    if (sr.length) { x.sr = Object.fromEntries(sr); if (Number.isInteger(o.sn) && o.sn > 0 && o.sn < 1000) x.sn = o.sn; if (o.rs) x.rs = true; }
+  }
   const img = picture(o.img); if (img) x.img = img; if (typeof o.ref === 'string' || typeof o.ref === 'number') x.ref = String(o.ref).slice(0, 200);
   return x;
 }

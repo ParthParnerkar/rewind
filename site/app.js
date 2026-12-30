@@ -2,7 +2,7 @@
 // ============ helpers ============
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const IN=!!window.claude?.use;               // true only while running inside Claude, where outside sites are blocked
-const VERSION='1.4, 30 Dec 2026';            // shown at the bottom of Stats
+const VERSION='1.5, 30 Dec 2026';            // shown at the bottom of Stats
 const YEAR=new Date().getFullYear();
 const KIND={h:'Movie',b:'Bollywood',t:'TV show'};
 const GENRES=['Action','Animation','Comedy','Crime','Drama','Fantasy','Horror','Musical','Romance','Sci-Fi','Thriller'];
@@ -31,7 +31,11 @@ const ranked=()=>[...lib.values()].filter(rated).sort((a,b)=>b.r-a.r||(b.at||0)-
 const home=()=>ui.tab==='movies'||ui.tab==='shows',inWorld=x=>(x.k==='t')===(ui.world==='s');
 const sv=r=>r>=8.5?'#f0c65f':r>=6.5?'#7fcfae':r>=4.5?'#b3b3c2':'#e98795';      // score colours: loved, liked, okay, didn't
 const inKind=x=>inWorld(x)&&(ui.kind==='all'||(ui.kind==='new'?x.y===YEAR:x.k===ui.kind));
-const tidy=o=>{const x={...o};if(typeof x.p==='number'){if(typeof x.r!=='number')x.r=Math.round(x.p/5)/2;delete x.p}return x}; // older 0–100 scores become 0–10
+const tidy=o=>{const x={...o};if(typeof x.p==='number'){if(typeof x.r!=='number')x.r=Math.round(x.p/5)/2;delete x.p}if(x.sr){const l=seasonScores(x.sr);if(l.length)x.sr=Object.fromEntries(l);else{delete x.sr;delete x.rs}}return x}; // older 0–100 scores become 0–10
+// A show is always one entry. sr holds season scores, sn how many seasons are out, and rs marks a show score that is the average of its seasons.
+const seasonScores=sr=>Object.entries(sr&&typeof sr==='object'?sr:{}).filter(([n,r])=>/^\d{1,4}$/.test(n)&&typeof r==='number'&&r>=0&&r<=10).map(([n,r])=>[+n,r]).sort((a,b)=>a[0]-b[0]);
+const seasonAvg=sr=>{const l=seasonScores(sr);return l.length?Math.round(l.reduce((a,x)=>a+x[1],0)/l.length*10)/10:null};
+const seasonNote=x=>{const n=seasonScores(x?.sr).length,t=+x?.sn||0;return!n?'':t&&n>=t?(t===1?'Season 1 rated':`All ${t} seasons rated`):`${n}${t?' of '+t:''} season${(t||n)===1?'':'s'} rated`};
 const good=o=>o&&typeof o.t==='string'&&o.t&&KIND[o.k];
 
 // ============ covers ============
@@ -187,6 +191,15 @@ async function info(x){
   }
   if(o.syn){infoMem.set(x.id,o);while(infoMem.size>90)infoMem.delete(infoMem.keys().next().value);ls('rw-info',Object.fromEntries(infoMem))}
   return o}
+const seaMem=new Map(Object.entries(ls('rw-sea')||{}));      // show id -> {at, l:[[season, year, episodes]]}, only seasons that have started
+async function seasonsOf(x,force){
+  const c=seaMem.get(x.id);if(c&&!force&&Date.now()-c.at<3*864e5)return c.l;if(IN||x.k!=='t')return[];
+  try{await wantArt(x);const ref=get(x.id)?.ref||x.ref||art[x.id]?.[1];if(!ref)throw Error('no show number');
+    const now=today(),all=(await getJson(`https://api.tvmaze.com/shows/${encodeURIComponent(ref)}/seasons`)||[]).filter(s=>Number.isInteger(s.number)&&s.number>0),out=all.filter(s=>s.premiereDate&&s.premiereDate<=now),l=(out.length?out:all.slice(0,1)).map(s=>[s.number,+(s.premiereDate||'').slice(0,4)||0,s.episodeOrder||0]);
+    seaMem.set(x.id,{at:Date.now(),l});while(seaMem.size>300)seaMem.delete(seaMem.keys().next().value);ls('rw-sea',Object.fromEntries(seaMem));
+    const m=lib.get(x.id);if(m&&l.length&&m.sn!==l.length){m.sn=l.length;try{store===localStore&&ls('rw-lib',Object.fromEntries(lib));shareSoon()}catch{}}
+    return l
+  }catch(e){if(c)return c.l;throw e}}
 let sampleP;const sampler=()=>sampleP||=claude.use('sample');
 
 // ============ pieces ============
@@ -198,7 +211,7 @@ const worlds=()=>{const c=w=>[...lib.values()].filter(x=>x.s==='watched'&&(x.k==
 const opts=(a,v)=>a.map(([k,t])=>`<option value="${k}" ${k===v?'selected':''}>${t}</option>`).join('');
 const say=x=>x.like||x.note||(x.likeT?.length?'Liked: '+x.likeT.join(', ').toLowerCase():'');
 const sc=x=>rated(x)?`<span class="sc" style="--c:${sv(x.r)}"><span class="d">${fmt(x.r)}</span></span>`:x.s==='want'?'<span></span>':'<span class="sc"><span class="add">Score</span></span>';
-const row=(x,n)=>`<button class="row" data-open="${esc(x.id)}"><span class="n">${n}</span>${poster(x)}<span><strong>${esc(x.t)}</strong><span class="s">${esc(x.y)}, ${KIND[x.k]}</span>${say(x)?`<span class="s say">${esc(say(x))}</span>`:''}</span>${sc(x)}</button>`;
+const row=(x,n)=>`<button class="row" data-open="${esc(x.id)}"><span class="n">${n}</span>${poster(x)}<span><strong>${esc(x.t)}</strong><span class="s">${esc(x.y)}, ${KIND[x.k]}</span>${seasonNote(x)?`<span class="s ssn">${seasonNote(x)}</span>`:''}${say(x)?`<span class="s say">${esc(say(x))}</span>`:''}</span>${sc(x)}</button>`;
 const KSVG='<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 27C6 26 5 17 12 15 12 7 22 5 25 10 31 6 39 11 37 17 44 19 43 28 36 28 35 34 28 36 25 33 20 37 13 34 13 27Z" fill="#fff6e2"/><path d="M13 27c1 3 5 4 8 2m4 4c4 1 9-1 11-5" stroke="#e9bd69" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="20.500" cy="19.500" r="2.300" fill="#2b0a05"/><circle cx="29.500" cy="19.500" r="2.300" fill="#2b0a05"/><path d="M21.500 24.500q3.500 3 7 0" stroke="#2b0a05" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
 const ICON={movies:'<svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="12" rx="2.500"/><path d="M3 9 20 4.500M8 7.700l2.500-3M14 6l2.500-3M3 9l-.8-3L18.500 1.800"/></svg>',shows:'<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="m8 2.500 4 4.500 4-4.500"/></svg>',library:'<svg viewBox="0 0 24 24"><path d="m12 3 2.700 5.700 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3 1.200-6.200L3 9.500l6.300-.8Z"/></svg>',stats:'<svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg>'};
 
@@ -214,7 +227,7 @@ let stars=[];
 function homeView(){
   const st=starter().filter(inWorld);stars=st.filter(x=>x.y>=(ui.world==='s'?2005:2000)).slice(0,9);
   gridList=filt([...st].sort((a,b)=>hash(b.id+day)%997-hash(a.id+day)%997));
-  return`<div class="hi"><div class="glow" id="glow"></div><h1>${ui.world==='s'?'Shows':'Movies'}</h1><div class="flow" id="flow" aria-label="Today's picks">${stars.map(x=>poster(x,'button',`data-open="${esc(x.id)}" aria-label="${esc(x.t)}"`)).join('')}</div><div class="now" id="now"></div></div>
+  return`<div class="hi"><div class="glow" id="glow"></div>${IN?'':'<button class="fbb" data-feedback>Feedback</button>'}<h1>${ui.world==='s'?'Shows':'Movies'}</h1><div class="flow" id="flow" aria-label="Today's picks">${stars.map(x=>poster(x,'button',`data-open="${esc(x.id)}" aria-label="${esc(x.t)}"`)).join('')}</div><div class="now" id="now"></div></div>
   <section class="w"><h2>Pick a mood</h2>${genres()}</section>
   <section class="w" id="everything"><div class="ex"><div><h2>Explore</h2><p class="s" id="pool"></p></div><select id="era" aria-label="Years">${opts([['','Any year'],['2020','2020s'],['2010','2010s'],['2000','2000s'],['1990','1990s']],ui.era)}</select></div>${chips()}<div class="grid" id="grid"></div><div id="more"></div></section>`}
 function flow(){
@@ -255,7 +268,7 @@ function statList(key){
   if(key==='all')return['All '+what+' watched',seen];
   if(key==='avg')return['Counted in your average',r];
   if(key==='loved')return[(what==='shows'?'Shows':'Movies')+' you loved',r.filter(x=>x.r>=8.5)];
-  if(key[0]==='b')return[`Scored ${+v?+v+.5:0} to ${+v+1}`,r.filter(x=>Math.max(0,Math.ceil(x.r)-1)===+v)];
+  if(key[0]==='b')return[+v?`Scored above ${v}, up to ${+v+1}`:'Scored 0 to 1',r.filter(x=>Math.max(0,Math.ceil(x.r)-1)===+v)];
   if(key[0]==='g')return[`${v} ${what}`,r.filter(x=>x.g===v)];
   return['You liked: '+v.toLowerCase(),seen.filter(x=>x.likeT?.includes(v))]}
 const lst=$('#lst');let statKey='';
@@ -266,13 +279,13 @@ function stats(){
   let h=`${worlds()}<div class="nums">${N(seen.length,'watched','#f0c65f','all')}${N(r.length?avg(r).toFixed(1):'–','average','#7fcfae','avg')}${N(r.filter(x=>x.r>=8.5).length,'loved','var(--a)','loved')}</div>`;
   if(r.length){
     const b=Array(10).fill(0);r.forEach(x=>b[Math.max(0,Math.ceil(x.r)-1)]++);const top=Math.max(...b);
-    h+=`<section><h2>How you score</h2><div class="hist">${b.map((n,i)=>`<button data-stat="b:${i}" ${n?'':'disabled'} aria-label="${n} scored ${i?i+.5:0} to ${i+1}"><span>${n||''}</span><i style="height:${n/top*118}px;--c:${sv(i+1)}"></i><span>${i+1}</span></button>`).join('')}</div></section>`;
+    h+=`<section><h2>How you score</h2><div class="hist">${b.map((n,i)=>`<button data-stat="b:${i}" ${n?'':'disabled'} aria-label="${n} scored ${i?'above '+i+', up to '+(i+1):'0 to 1'}"><span>${n||''}</span><i style="height:${n/top*118}px;--c:${sv(i+1)}"></i><span>${i+1}</span></button>`).join('')}</div></section>`;
     const g={};r.forEach(x=>(g[x.g]||=[]).push(x));const gl=Object.entries(g).map(([k,l])=>[k,avg(l),l.length]).sort((a,b)=>b[1]-a[1]);
     h+=`<section><h2>Average by genre</h2><div class="bars">${gl.map(([k,a,n])=>`<button data-stat="g:${esc(k)}"><span>${esc(k)}</span><i style="width:${a*10}%;--y:${GC[k]?.[1]}"></i><span class="d">${a.toFixed(1)}</span><span class="go2" aria-hidden="true">›</span></button>`).join('')}</div></section>`;
     const t={};seen.forEach(x=>(x.likeT||[]).forEach(k=>t[k]=(t[k]||0)+1));const tl=Object.entries(t).sort((a,b)=>b[1]-a[1]).slice(0,6);
     if(tl.length)h+=`<section><h2>What wins you over</h2><div class="tags">${tl.map(([k,n])=>`<button data-stat="t:${esc(k)}">${esc(k)}, ${n}</button>`).join('')}</div></section>`;
   }else h+=`<p class="s">Score a few titles and your averages show up here.</p>`;
-  h+=fbPanel()+slackPanel()+`<section><h2>Your data</h2><div class="panel"><p>${IN?'Your list is saved privately to your Claude account.':'Your list is saved on this phone, in this app. Keep a backup in case you change phones.'}${me&&!me.off?' Your friends can see your titles and scores.':''}</p><div class="acts">${IN?'':'<button class="alt" data-backup>Save backup file</button>'}<button class="alt" data-copy>Copy backup</button></div><label class="s" for="rest">To restore, paste a backup here${IN?'':' or choose the file'}.</label><textarea id="rest" rows="2" placeholder="Paste backup"></textarea><div class="acts">${IN?'':'<input type="file" id="file" accept=".json,application/json,text/plain" aria-label="Backup file">'}<button class="go" data-restore>Restore</button></div></div></section>`;
+  h+=slackPanel()+`<section><h2>Your data</h2><div class="panel"><p>${IN?'Your list is saved privately to your Claude account.':'Your list is saved on this phone, in this app. Keep a backup in case you change phones.'}${me&&!me.off?' Your friends can see your titles and scores.':''}</p><div class="acts">${IN?'':'<button class="alt" data-backup>Save backup file</button>'}<button class="alt" data-copy>Copy backup</button></div><label class="s" for="rest">To restore, paste a backup here${IN?'':' or choose the file'}.</label><textarea id="rest" rows="2" placeholder="Paste backup"></textarea><div class="acts">${IN?'':'<input type="file" id="file" accept=".json,application/json,text/plain" aria-label="Backup file">'}<button class="go" data-restore>Restore</button></div></div></section>`;
   if(!IN&&!alone())h+=`<section><h2>Put it on your Home Screen</h2><div class="panel"><ol><li>In Safari, tap Share.</li><li>Choose “Add to Home Screen”, then Add.</li><li>Open Rewind from the new icon and use it there.</li></ol><p class="s">The Home Screen app keeps its own list, separate from Safari. If you already scored titles here, copy a backup first.</p></div></section>`;
   h+=`<p class="s" style="margin-top:28px">${IN?'Covers load in the version you open in Safari.':'Movie covers, plots and cast come from <a href="https://en.wikipedia.org" target="_blank" rel="noopener">Wikipedia</a>. Show covers and details come from <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVMaze</a>. Text is under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA</a>.'}</p><p class="s" style="margin-top:10px">Rewind ${VERSION}</p>`;
   return`<div class="w">${h}</div>`}
@@ -288,12 +301,26 @@ function refresh(){if(lst.open){const y=lst.scrollTop;drawStat();lst.scrollTop=y
 // ============ title page and scoring ============
 const dlg=$('#dlg'),botD=$('#bot'),fbD=$('#fbk');
 const head=x=>`<button class="x" data-close aria-label="Close">×</button><div class="top"><span class="bk">${poster(x)}</span>${poster(x)}<div><h2>${esc(x.t)}</h2><p class="s">${esc(x.y)}, ${KIND[x.k]}, ${esc(x.g)}</p></div></div>`;
-function openSheet(id,mode,d){const x=get(id);if(!x)return;ui.sheet={id,mode,d:d||{r:rated(x)?x.r:7,like:x.like||'',bad:x.bad||'',plot:x.plot||'',note:x.note||'',d:x.d||'',upto:x.upto||'',likeT:[...(x.likeT||[])],badT:[...(x.badT||[])],again:!!x.again}};draw();if(!dlg.open)dlg.showModal();dlg.scrollTop=0;snap()}
+function openSheet(id,mode,d,season){const x=get(id);if(!x)return;ui.sheet={id,mode,d:d||{sr:Object.fromEntries(seasonScores(x.sr)),whole:rated(x)&&!x.rs,by:x.rs||season?'season':'show',os:season||0,r:rated(x)?Math.round(x.r*2)/2:7,like:x.like||'',bad:x.bad||'',plot:x.plot||'',note:x.note||'',d:x.d||'',upto:x.upto||'',likeT:[...(x.likeT||[])],badT:[...(x.badT||[])],again:!!x.again}};draw();if(!dlg.open)dlg.showModal();dlg.scrollTop=0;snap()}
 const tagRow=(k,l)=>`<div class="tags ${k==='badT'?'bad':''}" data-set="${k}">${TAGS.map(t=>`<button data-tag="${t}" aria-pressed="${l.includes(t)}">${t}</button>`).join('')}</div>`;
+const SEAS=x=>x.k==='t'&&!IN;
+const seaRow=([n,y,e],r,attr,open)=>`<button type="button" class="sea" ${attr} ${open===undefined?'':`aria-expanded="${open}"`}><span><strong>Season ${n}</strong><span class="s">${[y||'',e&&plural(e,'episode')].filter(Boolean).join(', ')}</span></span>${typeof r==='number'?`<span class="d" style="--c:${sv(r)}">${fmt(r)}</span>`:'<span class="add">Score</span>'}</button>`;
+// scored seasons always show, even if the season list can't be loaded
+const withScored=(l,sr)=>[...l,...seasonScores(sr).filter(([n])=>!l.some(a=>a[0]===n)).map(([n])=>[n,0,0])].sort((a,b)=>a[0]-b[0]);
+async function seasonList(){                                    // the By season half of the score screen
+  const id=ui.sheet?.id,x=get(id),paint=(l,msg='')=>{const s=ui.sheet,box=$('#sl');if(!box||s?.id!==id)return;const d=s.d,L=withScored(l,d.sr);
+    box.innerHTML=L.map(a=>{const n=a[0],r=d.sr[n],open=d.os===n;return`<div class="sb" data-sb="${n}">${seaRow(a,r,`data-sea="${n}"`,open)}${open?`<div class="so"><input type="range" data-sr="${n}" min="0" max="10" step="0.5" value="${r}" style="--c:${sv(r)};--v:${r*10}%" aria-label="Season ${n} score out of 10"><button type="button" class="txt" data-unsea="${n}">Remove this score</button></div>`:''}</div>`}).join('')+msg};
+  const c=seaMem.get(id);if(c)paint(c.l);else paint([],'<p class="s">Getting the seasons…</p>');
+  try{const l=await seasonsOf(x);if(ui.sheet?.id===id){ui.sheet.n=l.length;paint(l,l.length?'':'<p class="s">No season list for this one. Score the whole show instead.</p>');score()}}
+  catch{paint([],'<p class="s">Couldn’t load the seasons. Check your connection.</p><button type="button" class="alt" data-seas>Try again</button>')}}
+async function seasonInfo(x){                                   // the Seasons part of a show's page
+  const put=(l,msg='')=>{const b=$('#seas');if(!b||ui.sheet?.id!==x.id)return;const m=lib.get(x.id),L=withScored(l,m?.sr);if(L.length<2&&!seasonScores(m?.sr).length&&!msg)return void(b.hidden=true);
+    b.innerHTML=`<h3>Seasons</h3>${L.length?`<p class="s" style="margin-bottom:10px">${seasonNote(m)||plural(L.length,'season')+'. Tap one to score it.'}</p>`:''}${L.map(a=>seaRow(a,m?.sr?.[a[0]],`data-season="${a[0]}"`)).join('')}${msg}`};
+  const c=seaMem.get(x.id);put(c?.l||[],c?'':'<p class="s">Getting the seasons…</p>');try{put(await seasonsOf(x))}catch{put([],'<p class="s">Couldn’t load the seasons. Check your connection.</p>')}}
 function draw(){
   const{id,mode,d}=ui.sheet,x=get(id),m=lib.get(id),w=m?.s==='watched';dlg.dataset.w=x.k==='t'?'s':'m';
   if(mode==='rate'){
-    dlg.innerHTML=`${head(x)}<div class="body"><div class="rate"><output id="out" for="pts"></output><strong id="word"></strong><input type="range" id="pts" min="0" max="10" step="0.5" value="${+d.r}" aria-label="Score out of 10"><p class="s" id="land"></p></div>
+    dlg.innerHTML=`${head(x)}<div class="body"><div>${SEAS(x)?`<div class="seg" style="margin-top:0" role="group" aria-label="What to score">${[['show','Whole show'],['season','By season']].map(([k,t])=>`<button type="button" data-by="${k}" aria-pressed="${d.by===k}">${t}</button>`).join('')}</div>`:''}${SEAS(x)&&d.by==='season'?'<div class="rate avg"><output id="out"></output><strong id="word"></strong><p class="s" id="land"></p></div><div id="sl"></div>':`<div class="rate"><output id="out" for="pts"></output><strong id="word"></strong><input type="range" id="pts" min="0" max="10" step="0.5" value="${+d.r}" aria-label="Score out of 10"><p class="s" id="land"></p>${SEAS(x)&&seasonScores(d.sr).length?`<p class="s" style="margin-top:12px">Your seasons average ${fmt(seasonAvg(d.sr))}.</p><button type="button" class="txt" data-useavg>Use that as the show’s score</button>`:''}</div>`}</div>
     <div class="fld"><h3 style="margin:0">What I liked</h3>${tagRow('likeT',d.likeT)}<textarea id="f-like" rows="2" maxlength="1500" aria-label="What I liked" placeholder="The train scene, the soundtrack, how it ended">${esc(d.like)}</textarea></div>
     <div class="fld"><h3 style="margin:0">What didn't work</h3>${tagRow('badT',d.badT)}<textarea id="f-bad" rows="2" maxlength="1500" aria-label="What didn't work" placeholder="Dragged in the middle">${esc(d.bad)}</textarea></div>
     <label class="fld">The plot, in my words<textarea id="f-plot" rows="3" maxlength="3000" placeholder="So future you remembers which one this was">${esc(d.plot)}</textarea></label>
@@ -301,18 +328,19 @@ function draw(){
     ${x.k==='t'?`<label class="fld">Seen up to<input id="f-upto" maxlength="60" placeholder="Season 2, or finished" value="${esc(d.upto)}"></label>`:''}
     <label class="fld">Watched on<input type="date" id="f-d" max="${today()}" value="${esc(d.d)}"></label>
     <label class="tick"><input type="checkbox" id="f-again" ${d.again?'checked':''}>I'd watch it again</label></div>
-    <div class="foot"><button class="go" data-save>Save</button>${w?'':'<button class="alt" data-later>Score later</button>'}</div>`;score();
+    <div class="foot"><button class="go" data-save>Save</button>${w?'':'<button class="alt" data-later>Score later</button>'}</div>`;score();if(SEAS(x)&&d.by==='season')seasonList();
   }else{
     const v=rated(m)&&verdict(m.r),r=v?ranked().filter(o=>group(o)===group(m)):[],n=r.findIndex(o=>o.id===id)+1;
     const mine=(h,t,tags)=>t||tags?.length?`<div><h3>${h}</h3>${tags?.length?`<div class="tags" style="margin-bottom:${t?10:0}px">${tags.map(g=>`<span>${esc(g)}</span>`).join('')}</div>`:''}${t?`<p class="pre">${esc(t)}</p>`:''}</div>`:'';
-    dlg.innerHTML=`${head(x)}<div class="body">${v?`<div class="ver" style="--c:${sv(m.r)}"><span class="d">${fmt(m.r)}</span><div><strong>${v[1]}</strong><span class="s">Number ${n} of your ${r.length} ${group(m)}${m.again?'. You’d watch it again.':''}</span></div></div>`:w?'<p>You’ve seen this but haven’t scored it yet.</p>':''}
+    dlg.innerHTML=`${head(x)}<div class="body">${v?`<div class="ver" style="--c:${sv(m.r)}"><span class="d">${fmt(m.r)}</span><div><strong>${v[1]}</strong><span class="s">${m.rs?`Average of the season${seasonScores(m.sr).length===1?'':'s'} you scored. `:''}Number ${n} of your ${r.length} ${group(m)}${m.again?'. You’d watch it again.':''}</span></div></div>`:w?'<p>You’ve seen this but haven’t scored it yet.</p>':''}
+    ${SEAS(x)?'<div id="seas"></div>':''}
     ${m?mine('What I liked',m.like,m.likeT)+mine('What didn’t work',m.bad,m.badT)+mine('The plot, in my words',m.plot)+mine('My notes',m.note):''}
     ${friendScores(id)}
     ${w&&(m.d||m.upto)?`<p class="s">${[m.upto&&'Seen up to: '+esc(m.upto),m.d&&'Watched '+esc(new Date(m.d+'T12:00').toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'}))].filter(Boolean).join('. ')}</p>`:''}
     <div id="facts">${IN&&!infoMem.has(id)?'<h3>Plot</h3><button class="alt" data-facts>Look up the plot and cast</button>':'<p class="s">Getting the plot and cast…</p>'}</div>
     ${m?`<div><button class="txt" data-del>${w?'Remove from my list':'Remove from Watch later'}</button></div>`:''}</div>
     <div class="foot"><button class="go" data-edit>${v?'Edit score and notes':w?'Score it':'I’ve seen it'}</button>${m?'':'<button class="alt" data-keep>Watch later</button>'}</div>`;
-    if(!IN||infoMem.has(id))facts(x);
+    if(SEAS(x))seasonInfo(x);if(!IN||infoMem.has(id))facts(x);
   }arts(dlg)}
 async function facts(x){
   const put=h=>{if(ui.sheet?.id===x.id&&ui.sheet.mode==='info'&&$('#facts'))$('#facts').innerHTML=h};
@@ -321,14 +349,16 @@ async function facts(x){
     put(`<div style="display:grid;gap:26px"><div><h3>Plot</h3><p>${o.syn?esc(o.syn):'No summary found for this one.'}</p>${o.full?`<details><summary>Read the full plot, spoilers included</summary>${o.full.split('\n').filter(Boolean).map(p=>`<p>${esc(p)}</p>`).join('')}</details>`:''}</div>${cast.length?`<div><h3>Cast</h3><div class="tags">${cast.map(c=>`<span>${esc(c)}</span>`).join('')}</div></div>`:''}${bits.length?`<p>${esc(bits.join('. '))}.</p>`:''}${o.link?`<p class="s">From <a href="${esc(o.link)}" target="_blank" rel="noopener">${esc(o.src)}</a>, CC BY-SA</p>`:''}</div>`)
   }catch{put('<h3>Plot</h3><p class="s" style="margin-bottom:10px">Couldn’t load the plot. Check your connection.</p><button class="alt" data-facts>Try again</button>')}}
 function score(){
-  const s=ui.sheet,x=get(s.id),v=s.d.r;$('#out').textContent=fmt(v);$('#word').textContent=verdict(v)[0];$('.rate').style.setProperty('--c',sv(v));$('#pts').style.setProperty('--v',v*10+'%');
+  const s=ui.sheet,x=get(s.id),by=SEAS(x)&&s.d.by==='season',cnt=by&&seasonScores(s.d.sr).length,v=by?seasonAvg(s.d.sr):s.d.r;
+  if(v===null){$('#out').textContent='–';$('#word').textContent='Score any seasons you’ve seen';$('.rate').style.setProperty('--c','#8d8d99');$('#land').textContent='The show’s score will be their average.';return}
+  $('#out').textContent=fmt(v);$('#word').textContent=verdict(v)[0];$('.rate').style.setProperty('--c',sv(v));$('#pts')?.style.setProperty('--v',v*10+'%');
   const r=ranked().filter(o=>o.id!==s.id&&group(o)===group(x)),i=r.filter(o=>o.r>v).length,up=r[i-1],dn=r[i];
-  $('#land').textContent=!r.length?`This starts your ${group(x)} ranking.`:`Lands at number ${i+1} of ${r.length+1} ${group(x)}`+(up&&dn?`, between ${up.t} and ${dn.t}`:dn?`, above ${dn.t}`:`, below ${up.t}`)}
+  $('#land').textContent=(by?s.d.whole?`Season average, ${cnt}${s.n?' of '+s.n:''} scored. The whole show stays at ${fmt(s.d.r)}. `:`Average of ${cnt}${s.n?' of '+s.n:''} season${(s.n||cnt)===1?'':'s'}. `:'')+(by&&s.d.whole?'':!r.length?`This starts your ${group(x)} ranking.`:`Lands at number ${i+1} of ${r.length+1} ${group(x)}`+(up&&dn?`, between ${up.t} and ${dn.t}`:dn?`, above ${dn.t}`:`, below ${up.t}`))}
 const read=()=>{const s=ui.sheet;if(s?.mode!=='rate'||!$('#f-like'))return;for(const k of['like','bad','plot','note','d','upto']){const f=$('#f-'+k);if(f)s.d[k]=f.value}s.d.again=$('#f-again').checked};
 const core=x=>{const o={id:x.id,t:x.t,y:x.y,g:x.g,w:x.w||'',k:x.k},a=art[x.id];if(cover(x))o.img=cover(x);if(x.ref||a?.[1])o.ref=x.ref||a[1];return o};
 dlg.addEventListener('close',()=>{ui.sheet=null;dlg.innerHTML='';refresh();snap()});
 lst.addEventListener('close',()=>{if(lst.contains(tb))document.body.append(tb);lst.innerHTML=''});
-dlg.addEventListener('input',e=>{if(e.target.id==='pts'){ui.sheet.d.r=+e.target.value;score()}else read();snap()});
+dlg.addEventListener('input',e=>{if(e.target.id==='pts'){ui.sheet.d.r=+e.target.value;ui.sheet.d.whole=true;score()}else if(e.target.dataset.sr){const n=e.target.dataset.sr,r=+e.target.value,o=e.target.closest('.sb').querySelector('.sea .d');ui.sheet.d.sr[n]=r;e.target.style.setProperty('--v',r*10+'%');e.target.style.setProperty('--c',sv(r));o.textContent=fmt(r);o.style.setProperty('--c',sv(r));score()}else read();snap()});
 
 // ============ Kernel, the synopsis bot ============
 function openBot(){
@@ -471,10 +501,11 @@ async function pullSlack(tell){
       const e=adopt({id:i.k+'-'+slug(i.t,i.y),t:String(i.t).slice(0,150),y:i.y,k:i.k,g:GENRES.includes(i.g)?i.g:'Drama',w:'',img:http(i.img),ref:String(i.ref||'').slice(0,200)});
       const was=lib.get(e.id);if(was?.slack===o.id)continue;
       const n={...(was||{}),...core(e),s:'watched',r:o.r,at:was?.s==='watched'?was.at:o.at||Date.now(),slack:o.id};
+      if(e.k==='t'){const k=Number.isInteger(o.season)&&o.season>0&&o.season<10000?o.season:0;if(Number.isInteger(i.sn)&&i.sn>0)n.sn=i.sn;if(k){n.sr={...Object.fromEntries(seasonScores(was?.sr)),[k]:o.r};if(rated(was)&&!was.rs)n.r=was.r;else{n.r=seasonAvg(n.sr);n.rs=true}}else delete n.rs}
       if(!n.ref&&i.ref)n.ref=String(i.ref);if(!n.img&&http(i.img))n.img=i.img;
       if(o.note)n.note=was?.note&&was.note!==o.note?was.note+'\n'+String(o.note):String(o.note);
       delete n.old;if(was){const{old,...w}=was;n.old=w}
-      lib.set(n.id,n);names.push(`${n.t}, ${fmt(n.r)}`)}
+      lib.set(n.id,n);names.push(`${n.t}${o.season&&n.k==='t'?' season '+o.season:''}, ${fmt(o.r)}`)}
     try{store.save()}catch(e){lib=before;oops(e);return}
     await slackCall({done:ops[ops.length-1].id}).catch(()=>{});       // if this fails the same ones come again and are skipped
     if(names.length){dlg.open||botD.open||lst.open?refresh():render();toast(names.length===1?'From Slack: '+names[0]:names.length+' updates from Slack')}
@@ -498,8 +529,8 @@ function forget(){me=null;fr={};who=null;inv=null;ui.friend='';ls('rw-me',null);
 const shareSoon=()=>{if(me){clearTimeout(shareT);shareT=setTimeout(share,2500)}};
 // sends titles and scores only; notes, tags, dates and Watch later stay on the phone
 async function share(){
-  if(!me||IN||!ready)return false;clearTimeout(shareT);const id=me.id,l=me.off?[]:[...lib.values()].filter(rated),sig=me.off?'off':hash(l.map(x=>x.id+x.r).sort().join())+'/'+l.length;if(sig===me.sig)return true;
-  try{await frCall({do:'share',items:l.map(x=>({id:x.id,t:x.t,y:+x.y,k:x.k,g:x.g,r:x.r,at:x.at||0,img:cover(x),ref:x.ref||art[x.id]?.[1]||''}))});if(me?.id===id){me.sig=sig;ls('rw-me',me)}return true}catch{return false}}
+  if(!me||IN||!ready)return false;clearTimeout(shareT);const id=me.id,l=me.off?[]:[...lib.values()].filter(rated),sig=me.off?'off':hash(l.map(x=>x.id+x.r+(x.sr?JSON.stringify(x.sr)+(x.sn||''):'')).sort().join())+'/'+l.length;if(sig===me.sig)return true;
+  try{await frCall({do:'share',items:l.map(x=>({id:x.id,t:x.t,y:+x.y,k:x.k,g:x.g,r:x.r,...(x.sr?{sr:x.sr,sn:x.sn||0,rs:!!x.rs}:{}),at:x.at||0,img:cover(x),ref:x.ref||art[x.id]?.[1]||''}))});if(me?.id===id){me.sig=sig;ls('rw-me',me)}return true}catch{return false}}
 async function loadFriends(force){
   if(!me||IN||frBusy||(!force&&Date.now()-frAt<20000))return;frBusy=true;const id=me.id;
   try{const{friends=[],name}=await frCall({do:'friends'}),next={};
@@ -511,8 +542,8 @@ async function loadFriends(force){
 function dot(){const b=$('#fb');b.toggleAttribute('data-new',!!me&&ui.tab!=='friends'&&Object.values(fr).some(f=>f.at>(me.seen||0)));ui.tab==='friends'?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')}
 const known=x=>get(x.id)||adopt({...x,w:''});             // so a friend's title opens like any other
 function friendScores(id){
-  if(!who){who=new Map();for(const f of Object.values(fr))for(const x of f.items){const k=known(x)?.id;if(k)who.has(k)?who.get(k).push([f,x.r]):who.set(k,[[f,x.r]])}}
-  const l=(who.get(id)||[]).sort((a,b)=>b[1]-a[1]);return l.length?`<div><h3>Friends</h3>${l.map(([f,r])=>`<p class="fs">${face(f)}<span>${esc(f.name)}</span><span class="d" style="--c:${sv(r)}">${fmt(r)}</span></p>`).join('')}</div>`:''}
+  if(!who){who=new Map();for(const f of Object.values(fr))for(const x of f.items){const k=known(x)?.id;if(k)who.has(k)?who.get(k).push([f,x.r,x]):who.set(k,[[f,x.r,x]])}}
+  const l=(who.get(id)||[]).sort((a,b)=>b[1]-a[1]);return l.length?`<div><h3>Friends</h3>${l.map(([f,r,x])=>`<p class="fs">${face(f)}<span>${esc(f.name)}${seasonScores(x.sr).length?`<span class="s" style="display:block">${seasonScores(x.sr).slice(0,12).map(([n,v])=>`S${n} ${fmt(v)}`).join(', ')}</span>`:''}</span><span class="d" style="--c:${sv(r)}">${fmt(r)}</span></p>`).join('')}</div>`:''}
 const face=f=>{const[a,c]=PAL[hash(f.id)%PAL.length];return`<span class="av" style="background:${a};color:${c}" aria-hidden="true">${esc([...f.name][0]?.toUpperCase()||'?')}</span>`};
 const latest=l=>[...l].sort((a,b)=>b.at-a.at),plural=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
 const NAME='maxlength="24" autocomplete="given-name" autocorrect="off" spellcheck="false"',CODE='maxlength="12" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="8 letters and numbers"';
@@ -528,14 +559,14 @@ function friendsView(){
   ${l.map(f=>{const n=f.items.filter(x=>x.k!=='t').length,s=f.items.length-n,x=latest(f.items)[0];return`<button class="row fr" data-friend="${esc(f.id)}">${face(f)}<span><strong>${esc(f.name)}</strong><span class="s">${f.items.length?[n&&plural(n,'movie'),s&&plural(s,'show')].filter(Boolean).join(', '):'No scores yet'}</span>${x?`<span class="s say">Latest: ${esc(x.t)}, ${fmt(x.r)}</span>`:''}</span><span class="go2" aria-hidden="true">›</span></button>`}).join('')}
   ${l.length||inv?'':'<div class="empty"><h2>Watch along with friends</h2><p>Send an invite, and their scores show up here.</p><button class="go" data-fr="invite">Invite a friend</button></div>'}
   <section><h2>Have a code?</h2><form class="panel" id="fa"><label class="fl">Code from a friend<input id="f-code" ${CODE}></label><div class="acts"><button class="alt">Add friend</button></div></form></section>
-  <section><h2>You</h2><div class="panel"><form id="fn"><label class="fl">Your name<input id="f-name" value="${esc(me.name)}" ${NAME}></label><div class="acts"><button class="alt">Save name</button></div></form><label class="tick"><input type="checkbox" id="f-share" ${me.off?'':'checked'}>Friends can see my scores</label><p class="s">They see your titles, your scores and when you added them. They never see your notes, and only you can change your list.</p><div><button class="txt" data-fr="leave">Leave Friends</button></div></div></section>${fbPanel()}</div>`}
+  <section><h2>You</h2><div class="panel"><form id="fn"><label class="fl">Your name<input id="f-name" value="${esc(me.name)}" ${NAME}></label><div class="acts"><button class="alt">Save name</button></div></form><label class="tick"><input type="checkbox" id="f-share" ${me.off?'':'checked'}>Friends can see my scores</label><p class="s">They see your titles, your scores and when you added them. They never see your notes, and only you can change your list.</p><div><button class="txt" data-fr="leave">Leave Friends</button></div></div></section></div>`}
 function friendPage(f){
   const c=w=>f.items.filter(x=>(x.k==='t')===(w==='s')).length,mine=x=>{const m=lib.get(known(x)?.id);return rated(m)?m:null},l=f.items.filter(inWorld),both=l.filter(mine),gap=both.reduce((a,x)=>a+Math.abs(x.r-mine(x).r),0)/both.length,what=ui.world==='s'?'show':'movie';
   const o=ui.fsort==='new'?latest(l):[...l].sort((a,b)=>b.r-a.r||b.at-a.at);
   return`<div class="w fv"><button class="back" data-friend=""><span aria-hidden="true">‹</span> Friends</button><div class="fh">${face(f)}<h1>${esc(f.name)}</h1></div>
   <div class="seg" role="group" aria-label="Movies or shows">${[['m','Movies'],['s','Shows']].map(([w,t])=>`<button data-world="${w}" aria-pressed="${ui.world===w}">${t}${c(w)?` (${c(w)})`:''}</button>`).join('')}</div>
   ${l.length?`<div class="tabs" role="group" aria-label="Order">${[['top','Top scores'],['new','Latest']].map(([k,t])=>`<button data-fsort="${k}" aria-pressed="${ui.fsort===k}">${t}</button>`).join('')}</div>${both.length?`<p class="s cmp">You’ve both scored ${plural(both.length,what)}, ${gap?`${gap.toFixed(1)} points apart on average`:'with the same scores'}.</p>`:''}
-  ${o.map((x,i)=>{const k=known(x),m=mine(x);return`<button class="row" data-open="${esc(k.id)}"><span class="n">${ui.fsort==='top'?i+1:''}</span>${poster(k)}<span><strong>${esc(k.t)}</strong><span class="s">${esc(k.y)}, ${KIND[k.k]}</span>${m?`<span class="s say">You gave it ${fmt(m.r)}</span>`:''}</span>${sc({s:'watched',r:x.r})}</button>`}).join('')}`:`<div class="empty"><h2>No ${what}s yet</h2><p>When ${esc(f.name)} scores one, it shows up here.</p></div>`}
+  ${o.map((x,i)=>{const k=known(x),m=mine(x);return`<button class="row" data-open="${esc(k.id)}"><span class="n">${ui.fsort==='top'?i+1:''}</span>${poster(k)}<span><strong>${esc(k.t)}</strong><span class="s">${esc(k.y)}, ${KIND[k.k]}</span>${seasonNote(x)?`<span class="s ssn">${seasonNote(x)}</span>`:''}${m?`<span class="s say">You gave it ${fmt(m.r)}</span>`:''}</span>${sc({s:'watched',r:x.r})}</button>`}).join('')}`:`<div class="empty"><h2>No ${what}s yet</h2><p>When ${esc(f.name)} scores one, it shows up here.</p></div>`}
   <p style="margin-top:22px"><button class="txt" data-fr="remove">Remove ${esc(f.name)}</button></p></div>`}
 const sure=(b,t)=>{if(b.dataset.sure)return true;b.dataset.sure=1;b.textContent=t;return false};
 async function friendTap(b,k){
@@ -562,7 +593,6 @@ document.addEventListener('submit',async e=>{
 
 // ============ feedback ============
 let fbk={kind:'idea',text:''};
-const fbPanel=()=>IN?'':'<section><h2>Help improve Rewind</h2><div class="panel"><p>Got an idea, or something not working?</p><div class="acts"><button class="go" data-feedback>Send feedback</button></div></div></section>';
 function openFeedback(){const on=me||slackKey();
   fbD.innerHTML=`<button class="x" data-close aria-label="Close">×</button><div class="lw"><h2>Feedback and improvements</h2>${on?`<form id="ff"><div class="tags" role="group" aria-label="Type">${[['idea','Idea'],['bug','Something’s broken'],['other','Other']].map(([k,t])=>`<button type="button" data-fbk="${k}" aria-pressed="${fbk.kind===k}">${t}</button>`).join('')}</div><textarea id="ft" rows="6" maxlength="2000" aria-label="Your feedback" placeholder="What would make Rewind better?">${esc(fbk.text)}</textarea><p class="s">${slackKey()?'This goes to #rewind-movies in your Slack.':'This goes to the person who runs this Rewind, with your name.'}</p><button class="go">Send</button></form>`:'<p style="margin:14px 0">Join Friends first, so we know who it’s from.</p><button class="go" data-tab="friends">Go to Friends</button>'}</div>`;
   if(!fbD.open)fbD.showModal()}
@@ -601,15 +631,23 @@ document.addEventListener('click',async e=>{
   else if('pick' in d){const l=[...lib.values()].filter(o=>o.s==='want'&&inWorld(o));openSheet(l[Math.floor(Math.random()*l.length)].id,'info')}
   else if(d.tag){const k=b.parentElement.dataset.set,l=s.d[k],i=l.indexOf(d.tag);i<0?l.push(d.tag):l.splice(i,1);b.setAttribute('aria-pressed',String(i<0));snap()}
   else if('edit' in d)openSheet(s.id,'rate');
+  else if(d.season)openSheet(s.id,'rate',null,+d.season),startSeason(+d.season),$('#sl')?.scrollIntoView({block:'nearest'});
+  else if(d.by){read();s.d.by=d.by;s.d.os=0;const y=dlg.scrollTop;draw();dlg.scrollTop=y}
+  else if('useavg' in d){read();s.d.whole=false;s.d.by='season';draw()}
+  else if(d.sea){const n=+d.sea;if(s.d.os===n)s.d.os=0;else startSeason(n);seasonList();score();snap()}
+  else if(d.unsea){delete s.d.sr[d.unsea];s.d.os=0;seasonList();score();snap()}
+  else if('seas' in d)seasonList();
   else if('facts' in d)facts(x);
-  else if('save' in d||'later' in d){read();const o={...core(x),s:'watched',at:m?.s==='watched'?m.at:Date.now()};if('save' in d)o.r=s.d.r;for(const k of['like','bad','plot','note','d','upto'])if(s.d[k]?.trim())o[k]=s.d[k].trim();for(const k of['likeT','badT'])if(s.d[k].length)o[k]=s.d[k];if(s.d.again)o.again=true;
-    if(await put(o)){dlg.close();toast('save' in d?`${x.t}: ${fmt(o.r)} out of 10`:`${x.t} added. Score it any time.`,()=>m?put(m):drop(o.id))}}
+  else if('save' in d||'later' in d){read();const o={...core(x),s:'watched',at:m?.s==='watched'?m.at:Date.now()};const sl=SEAS(x)?seasonScores(s.d.sr):seasonScores(m?.sr),whole=!SEAS(x)||s.d.by==='show'||s.d.whole;
+    if('save' in d){if(whole)o.r=s.d.r;else{if(!sl.length)return toast('Score at least one season first.');o.r=seasonAvg(s.d.sr);o.rs=true}}if(sl.length)o.sr=Object.fromEntries(sl);const sn=seaMem.get(x.id)?.l.length||m?.sn;if(x.k==='t'&&sn)o.sn=sn;for(const k of['like','bad','plot','note','d','upto'])if(s.d[k]?.trim())o[k]=s.d[k].trim();for(const k of['likeT','badT'])if(s.d[k].length)o[k]=s.d[k];if(s.d.again)o.again=true;
+    if(await put(o)){dlg.close();toast('save' in d?`${x.t}: ${fmt(o.r)} out of 10${o.rs?', '+seasonNote(o).toLowerCase():''}`:`${x.t} added. Score it any time.`,()=>m?put(m):drop(o.id))}}
   else if('keep' in d){if(await put({...core(x),s:'want',at:Date.now()})){dlg.close();toast('Saved for later',()=>drop(x.id))}}
   else if('del' in d){if(await drop(x.id)){dlg.close();toast(`${x.t} removed`,()=>put(m))}}
   else if('copy' in d)navigator.clipboard.writeText(backup()).then(()=>toast('Backup copied. Paste it somewhere safe.'),()=>{$('#rest').value=backup();$('#rest').select();toast('Copy the selected text')});
   else if('backup' in d){const f=new File([backup()],`rewind-${today()}.json`,{type:'application/json'});if(navigator.canShare?.({files:[f]}))navigator.share({files:[f]}).catch(()=>{});else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()}}
   else if('restore' in d){const f=$('#file')?.files[0];restore(f?await f.text():$('#rest').value)}
 });
+const startSeason=n=>{const d=ui.sheet.d;d.os=n;if(typeof d.sr[n]!=='number')d.sr[n]=7;score();seasonList()};
 const marks=()=>{document.querySelectorAll('[data-kind]').forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.kind===ui.kind)));document.querySelectorAll('[data-genre]').forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.genre===ui.genre)))};
 const regrid=()=>{ui.n=30;if(ui.kind==='new'||ui.kind==='soon'){ui.genre=ui.era='';$('#era').value='';marks()}if(ui.kind==='soon'&&!soon){soonErr=false;upcoming()}const st=starter().filter(inWorld);gridList=filt(st.sort((a,b)=>hash(b.id+day)%997-hash(a.id+day)%997));growGrid(true)};
 document.addEventListener('change',e=>{const i=e.target.id;if(i==='era'){ui.era=e.target.value;regrid()}else if(i==='sort'){ui.sort=e.target.value;render()}else if(i==='f-share'){me.off=!e.target.checked;ls('rw-me',me);share().then(ok=>toast(ok?(me.off?'Your scores are hidden from friends':'Friends can see your scores'):'Couldn’t update that yet. It will try again when you reopen Rewind.'))}});

@@ -5,7 +5,7 @@ import { lookup } from '../lib/lookup.mjs';
 import { fromSlack, newCode } from '../lib/auth.mjs';
 
 const CHANNEL = 'C0D20E3S48G', OWNER = 'U0D07N1BB7G';     // #rewind-movies, and the only person whose messages count
-const HELP = 'Type a title and a score out of 10, like `Interstellar, 10`. You can add a note: `Dangal, 9.5, great acting`. For a certain version add the year or type: `Dune 1984, 6` or `Dark show, 9`. To take back the last one, type `undo`.';
+const HELP = 'Type a title and a score out of 10, like `Interstellar, 10`. You can add a note: `Dangal, 9.5, great acting`. For a certain version add the year or type: `Dune 1984, 6` or `Dark show, 9`. To score one season: `Silicon Valley season 2, 9`. To take back the last one, type `undo`.';
 const fmt = n => String(n), esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 async function say(method, body) {
@@ -37,11 +37,17 @@ export async function handle(e) {
     if (!entry.valid) { out.push(`Skipped *${esc(entry.full)}*: scores go from 0 to 10.`); continue; }
     let hit; try { hit = await lookup(entry); } catch { out.push(`Couldn’t look up *${esc(entry.full)}* just now. Try it again in a minute.`); continue; }
     if (!hit) { out.push(`Couldn’t find *${esc(entry.full)}*. Check the spelling, or add the year.`); continue; }
-    const id = `${e.ts}-${i}`, x = hit.item;
-    await db.setJSON('op/' + id, { type: 'add', id, item: x, r: entry.score, note: entry.note, at: Math.round(+e.ts * 1000) });
+    const id = `${e.ts}-${i}`, x = hit.item, season = x.k === 't' ? entry.season : 0;
+    if (entry.season && x.k !== 't') { out.push(`Couldn’t find a show called *${esc(entry.full)}*. Check the spelling.`); continue; }
+    if (season) {                                         // check the season exists; if TVMaze can't be reached, take it as typed
+      const list = await fetch(`https://api.tvmaze.com/shows/${encodeURIComponent(x.ref)}/seasons`).then(r => r.ok ? r.json() : null).catch(() => null), day = new Date().toISOString().slice(0, 10), aired = (Array.isArray(list) ? list : []).filter(s => s.number > 0 && s.premiereDate && s.premiereDate <= day);
+      if (aired.length && !aired.some(s => s.number === season)) { out.push(`*${esc(x.t)}* has ${aired.length} season${aired.length === 1 ? '' : 's'} so far, so I skipped season ${season}.`); continue; }
+      if (aired.length) x.sn = aired.length;
+    }
+    await db.setJSON('op/' + id, { type: 'add', id, item: x, ...(season ? { season } : {}), r: entry.score, note: entry.note, at: Math.round(+e.ts * 1000) });
     await db.setJSON('last', { id, t: x.t });
     const other = hit.others[0], tag = o => `${o.y}, ${o.k === 't' ? 'show' : 'movie'}`;
-    out.push(`Added *${esc(x.t)}* (${tag(x)}), ${fmt(entry.score)}/10.` + (other ? ` If you meant the ${other.y} ${other.k === 't' ? 'show' : 'movie'}, type \`undo\`, then \`${esc(other.t)} ${other.k === x.k || (other.k !== 't' && x.k !== 't') ? other.y : other.k === 't' ? 'show' : 'movie'}, ${fmt(entry.score)}\`.` : ''));
+    out.push(`Added *${esc(x.t)}* (${tag(x)})${season ? ` season ${season}` : ''}, ${fmt(entry.score)}/10.` + (other ? ` If you meant the ${other.y} ${other.k === 't' ? 'show' : 'movie'}, type \`undo\`, then \`${esc(other.t)} ${other.k === x.k || (other.k !== 't' && x.k !== 't') ? other.y : other.k === 't' ? 'show' : 'movie'}, ${fmt(entry.score)}\`.` : ''));
   }
   return reply(out.join('\n'));
 }

@@ -49,3 +49,6 @@ test('cleans names, covers and odd input', async () => {
   assert.equal(cleanItem(film('A', 7, { img: 'https://upload.wikimedia.org.evil.com/a.jpg' })).img, undefined); assert.equal(cleanItem(film('A', 7, { id: '"><img' })), null);
   assert.equal((await call(asha, { do: 'share', items: 'x' })).status, 400); assert.equal((await call(asha, { do: 'nope' })).status, 400); assert.equal((await call(asha, null)).status, 400);
 });
+test('keeps season scores for shows only', () => {
+  const x = cleanItem({ id: 't-silicon-valley-2014', t: 'Silicon Valley', y: 2014, k: 't', g: 'Comedy', r: 8.3, rs: true, sn: 6, sr: { 1: 9, 2: 7.5, 0: 5, x: 4, 3: 99, 4: 'a' }, at: 1 });
+  assert.deepEqual([x.r, x.sr, x.sn, x.rs], [8.3, { 1: 9, 2: 7.5 }, 6, true]); assert.equal(cleanItem(film('A', 7, { sr: { 1: 5 } })).sr, undefined); });

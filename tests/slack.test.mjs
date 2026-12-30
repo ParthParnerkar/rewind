@@ -9,6 +9,7 @@ const SHOWS = [{ id: 431, name: 'Friends', premiered: '1994-09-22', genres: ['Co
 const sent = []; let down = false;
 globalThis.fetch = async (u, o) => { u = String(u);
   if (u.includes('slack.com')) { sent.push({ to: u.split('/').pop(), ...JSON.parse(o.body), auth: o.headers.authorization }); return Response.json({ ok: true }); }
+  if (u.includes('/seasons')) return Response.json([1, 2, 3].map(number => ({ number, premiereDate: number > 2 ? '2099-01-01' : '2015-01-01' })));
   if (down) throw Error('down'); const q = new URL(u).searchParams, w = (q.get('gpssearch') || q.get('gsrsearch') || q.get('q')).toLowerCase().replace(/ film$/, '');
   if (u.includes('tvmaze')) return Response.json(SHOWS.filter(s => s.name.toLowerCase().includes(w)).map(show => ({ show })));
   return Response.json({ query: { pages: FILMS.filter(p => p.title.toLowerCase().startsWith(w)).map((p, i) => ({ ...p, index: i + 1 })) } }); };
@@ -28,6 +29,8 @@ test('reads the ways people type it', () => {
   assert.deepEqual(f('1917, 8'), ['1917', 0, '', 8, '', true]);
   assert.deepEqual(f('Dark show, 9'), ['Dark', 0, 't', 9, '', true]);
   assert.deepEqual(f('Kapoor &amp; Sons, 8.3'), ['Kapoor & Sons', 0, '', 8.5, '', true]);
+  const g = s => { const p = parseLine(s); return [p.title, p.kind, p.season, p.score]; };
+  assert.deepEqual([g('Fargo season 2, 9'), g('Fargo S2, 8.5'), g("Ocean's 8, 7"), g('Dark show, 9')], [['Fargo', 't', 2, 9], ['Fargo', 't', 2, 8.5], ["Ocean's 8", '', 0, 7], ['Dark', 't', 0, 9]]);
   assert.equal(f('hello there'), null); assert.equal(parseLine('Twilight, 11').valid, false);
 });
 test('refuses anything not really from Slack', async () => {
@@ -60,3 +63,8 @@ test('pairs once, hands over the list, then deletes it', async () => {
   await call(key, { done: ops.at(-1).id }); assert.equal((await (await call(key)).json()).ops.length, 0);
 });
 test('guessing codes locks out', async () => { sent.length = 0; await post(msg('connect')); const code = sent[0].text.match(/`([A-Z0-9]{8})`/)[1]; for (let i = 0; i < 6; i++) await call('', { pair: 'BBBBBBBB' }); assert.equal((await call('', { pair: code })).status, 403); });
+test('scores one season of a show', async () => {
+  const add = await say('Fargo season 2, 9'); assert.match(add, /^Added \*Fargo\* \(2014, show\) season 2, 9\/10/);
+  assert.match(await say('Fargo S3, 9'), /has 2 seasons so far, so I skipped season 3/);
+  const db = getStore(), all = await Promise.all((await db.list({ prefix: 'op/' })).blobs.map(b => db.get(b.key, { type: 'json' }))), o = all.filter(o => o.season); assert.equal(o.length, 1); assert.deepEqual([o[0].season, o[0].r, o[0].item.sn, o[0].item.k], [2, 9, 2, 't']);
+});
