@@ -272,7 +272,7 @@ function stats(){
     const t={};seen.forEach(x=>(x.likeT||[]).forEach(k=>t[k]=(t[k]||0)+1));const tl=Object.entries(t).sort((a,b)=>b[1]-a[1]).slice(0,6);
     if(tl.length)h+=`<section><h2>What wins you over</h2><div class="tags">${tl.map(([k,n])=>`<button data-stat="t:${esc(k)}">${esc(k)}, ${n}</button>`).join('')}</div></section>`;
   }else h+=`<p class="s">Score a few titles and your averages show up here.</p>`;
-  h+=slackPanel()+`<section><h2>Your data</h2><div class="panel"><p>${IN?'Your list is saved privately to your Claude account.':'Your list is saved on this phone, in this app. Keep a backup in case you change phones.'}${me&&!me.off?' Your friends can see your titles and scores.':''}</p><div class="acts">${IN?'':'<button class="alt" data-backup>Save backup file</button>'}<button class="alt" data-copy>Copy backup</button></div><label class="s" for="rest">To restore, paste a backup here${IN?'':' or choose the file'}.</label><textarea id="rest" rows="2" placeholder="Paste backup"></textarea><div class="acts">${IN?'':'<input type="file" id="file" accept=".json,application/json,text/plain" aria-label="Backup file">'}<button class="go" data-restore>Restore</button></div></div></section>`;
+  h+=fbPanel()+slackPanel()+`<section><h2>Your data</h2><div class="panel"><p>${IN?'Your list is saved privately to your Claude account.':'Your list is saved on this phone, in this app. Keep a backup in case you change phones.'}${me&&!me.off?' Your friends can see your titles and scores.':''}</p><div class="acts">${IN?'':'<button class="alt" data-backup>Save backup file</button>'}<button class="alt" data-copy>Copy backup</button></div><label class="s" for="rest">To restore, paste a backup here${IN?'':' or choose the file'}.</label><textarea id="rest" rows="2" placeholder="Paste backup"></textarea><div class="acts">${IN?'':'<input type="file" id="file" accept=".json,application/json,text/plain" aria-label="Backup file">'}<button class="go" data-restore>Restore</button></div></div></section>`;
   if(!IN&&!alone())h+=`<section><h2>Put it on your Home Screen</h2><div class="panel"><ol><li>In Safari, tap Share.</li><li>Choose “Add to Home Screen”, then Add.</li><li>Open Rewind from the new icon and use it there.</li></ol><p class="s">The Home Screen app keeps its own list, separate from Safari. If you already scored titles here, copy a backup first.</p></div></section>`;
   h+=`<p class="s" style="margin-top:28px">${IN?'Covers load in the version you open in Safari.':'Movie covers, plots and cast come from <a href="https://en.wikipedia.org" target="_blank" rel="noopener">Wikipedia</a>. Show covers and details come from <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVMaze</a>. Text is under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA</a>.'}</p><p class="s" style="margin-top:10px">Rewind ${VERSION}</p>`;
   return`<div class="w">${h}</div>`}
@@ -286,7 +286,7 @@ function render(){
 function refresh(){if(lst.open){const y=lst.scrollTop;drawStat();lst.scrollTop=y}if(!home())return render();document.querySelectorAll('.plus').forEach(b=>{const m=lib.get(b.dataset.rate),s=b.firstElementChild;s.className=rated(m)?'d':'';s.style.setProperty('--c',rated(m)?sv(m.r):'');s.textContent=rated(m)?fmt(m.r):'+'})}
 
 // ============ title page and scoring ============
-const dlg=$('#dlg'),botD=$('#bot');
+const dlg=$('#dlg'),botD=$('#bot'),fbD=$('#fbk');
 const head=x=>`<button class="x" data-close aria-label="Close">×</button><div class="top"><span class="bk">${poster(x)}</span>${poster(x)}<div><h2>${esc(x.t)}</h2><p class="s">${esc(x.y)}, ${KIND[x.k]}, ${esc(x.g)}</p></div></div>`;
 function openSheet(id,mode,d){const x=get(id);if(!x)return;ui.sheet={id,mode,d:d||{r:rated(x)?x.r:7,like:x.like||'',bad:x.bad||'',plot:x.plot||'',note:x.note||'',d:x.d||'',upto:x.upto||'',likeT:[...(x.likeT||[])],badT:[...(x.badT||[])],again:!!x.again}};draw();if(!dlg.open)dlg.showModal();dlg.scrollTop=0;snap()}
 const tagRow=(k,l)=>`<div class="tags ${k==='badT'?'bad':''}" data-set="${k}">${TAGS.map(t=>`<button data-tag="${t}" aria-pressed="${l.includes(t)}">${t}</button>`).join('')}</div>`;
@@ -382,9 +382,9 @@ const rx=t=>t.replace(/[^\p{L}\p{N} ]/gu,'\\$&'),qt=t=>t.replace(/"/g,'');
 async function filmsOf(p,role){
   const act=/\b(actor|actress|comedian|entertainer|martial artist)\b/i.test(p.d),dir=/\b(film-?maker|director)\b/i.test(p.d),roles=role?[role]:act&&dir?['a','d']:dir?['d']:['a'];
   const run=async w=>{
-    const wide=w==='d'?`incategory:"Films directed by ${qt(p.title)}"`:`hastemplate:"Infobox film" linksto:"${qt(p.title)}"`,only=w==='d'?wide:`${wide} insource:/starring *=[^=]*${rx(p.name)}/`,S=x=>wiki({list:'search',srlimit:w==='d'?50:300,srsort:'incoming_links_desc',srprop:'snippet',srinfo:'',srsearch:`${wide} ${x}`}).then(r=>r.query?.search||[],()=>[]);
-    const[f,x,y]=await Promise.all([wiki({generator:'search',gsrsearch:only,gsrsort:'incoming_links_desc',gsrlimit:50,prop:'description',gsrinfo:''}),S('"Rotten Tomatoes"'),S('"Rotten Tomatoes" "approval rating"')]);
-    const rt=new Map();for(const o of[...x,...y]){const v=tomato(o.snippet);if(v)rt.set(o.title,v)}
+    const scope=w==='d'?`incategory:"Films directed by ${qt(p.title)}"`:`hastemplate:"Infobox film" linksto:"${qt(p.title)}" insource:/starring *=[^=]*${rx(p.name)}/`,f=await wiki({generator:'search',gsrsearch:scope,gsrsort:'incoming_links_desc',gsrlimit:50,prop:'description',gsrinfo:''}),ids=(f.query?.pages||[]).map(o=>o.pageid).join('|');
+    const S=x=>ids?wiki({list:'search',srlimit:50,srprop:'snippet',srinfo:'',srsearch:`pageid:${ids} "Rotten Tomatoes"${x}`}).then(r=>r.query?.search||[],()=>[]):[],[x,y,z]=await Promise.all([S(''),S(' "approval rating"'),S(' "reviews are positive"')]);
+    const rt=new Map();for(const o of[...x,...y,...z]){const v=tomato(o.snippet);if(v)rt.set(o.title,v)}
     const l=(f.query?.pages||[]).sort((a,b)=>a.index-b.index);return l.map((o,i)=>({t:o.title,y:+((o.description||'').match(/\b(19|20)\d\d\b/)||o.title.match(/\b(19|20)\d\d\b(?=[^)]*\))/)||[0])[0],fame:1-i/Math.max(l.length,12),rt:rt.get(o.title)||null}))};
   const got=(await Promise.all(roles.map(run))).flat(),m=new Map();for(const o of got){const e=m.get(o.t);if(!e||o.fame>e.fame)m.set(o.t,o)}
   const l=[...m.values()],w=l.filter(o=>o.rt),avg=w.length?w.reduce((a,o)=>a+o.rt[0],0)/w.length:60;
@@ -446,7 +446,7 @@ async function put(o){if(!usable())return false;const was=lib.get(o.id);lib.set(
 async function drop(id){if(!usable())return false;const was=lib.get(id);lib.delete(id);try{await store?.del(id)}catch(e){if(was)lib.set(id,was);oops(e);return false}refresh();return true}
 const oops=e=>toast(e?.code==='quota_exceeded'?'Storage is full or blocked, so that didn’t save. Turn off Private Browsing and try again.':'That didn’t save. Check your connection and try again.');
 const tb=$('#toast');let tt;const hide=()=>{tb.hidden=true;document.body.append(tb)};
-function toast(t,undo){clearTimeout(tt);tb.firstElementChild.textContent=t;const b=tb.lastElementChild;b.hidden=!undo;b.onclick=()=>{hide();undo()};(dlg.open?dlg:botD.open?botD:lst.open?lst:document.body).append(tb);tb.hidden=false;tt=setTimeout(hide,5000)}
+function toast(t,undo){clearTimeout(tt);tb.firstElementChild.textContent=t;const b=tb.lastElementChild;b.hidden=!undo;b.onclick=()=>{hide();undo()};(fbD.open?fbD:dlg.open?dlg:botD.open?botD:lst.open?lst:document.body).append(tb);tb.hidden=false;tt=setTimeout(hide,5000)}
 const backup=()=>JSON.stringify({app:'Rewind',saved:today(),items:[...lib.values()]});
 async function restore(text){
   let l;try{const o=JSON.parse(text);l=Array.isArray(o)?o:o.items}catch{}
@@ -528,7 +528,7 @@ function friendsView(){
   ${l.map(f=>{const n=f.items.filter(x=>x.k!=='t').length,s=f.items.length-n,x=latest(f.items)[0];return`<button class="row fr" data-friend="${esc(f.id)}">${face(f)}<span><strong>${esc(f.name)}</strong><span class="s">${f.items.length?[n&&plural(n,'movie'),s&&plural(s,'show')].filter(Boolean).join(', '):'No scores yet'}</span>${x?`<span class="s say">Latest: ${esc(x.t)}, ${fmt(x.r)}</span>`:''}</span><span class="go2" aria-hidden="true">›</span></button>`}).join('')}
   ${l.length||inv?'':'<div class="empty"><h2>Watch along with friends</h2><p>Send an invite, and their scores show up here.</p><button class="go" data-fr="invite">Invite a friend</button></div>'}
   <section><h2>Have a code?</h2><form class="panel" id="fa"><label class="fl">Code from a friend<input id="f-code" ${CODE}></label><div class="acts"><button class="alt">Add friend</button></div></form></section>
-  <section><h2>You</h2><div class="panel"><form id="fn"><label class="fl">Your name<input id="f-name" value="${esc(me.name)}" ${NAME}></label><div class="acts"><button class="alt">Save name</button></div></form><label class="tick"><input type="checkbox" id="f-share" ${me.off?'':'checked'}>Friends can see my scores</label><p class="s">They see your titles, your scores and when you added them. They never see your notes, and only you can change your list.</p><div><button class="txt" data-fr="leave">Leave Friends</button></div></div></section></div>`}
+  <section><h2>You</h2><div class="panel"><form id="fn"><label class="fl">Your name<input id="f-name" value="${esc(me.name)}" ${NAME}></label><div class="acts"><button class="alt">Save name</button></div></form><label class="tick"><input type="checkbox" id="f-share" ${me.off?'':'checked'}>Friends can see my scores</label><p class="s">They see your titles, your scores and when you added them. They never see your notes, and only you can change your list.</p><div><button class="txt" data-fr="leave">Leave Friends</button></div></div></section>${fbPanel()}</div>`}
 function friendPage(f){
   const c=w=>f.items.filter(x=>(x.k==='t')===(w==='s')).length,mine=x=>{const m=lib.get(known(x)?.id);return rated(m)?m:null},l=f.items.filter(inWorld),both=l.filter(mine),gap=both.reduce((a,x)=>a+Math.abs(x.r-mine(x).r),0)/both.length,what=ui.world==='s'?'show':'movie';
   const o=ui.fsort==='new'?latest(l):[...l].sort((a,b)=>b.r-a.r||b.at-a.at);
@@ -560,10 +560,23 @@ document.addEventListener('submit',async e=>{
     if(id==='fn'){const o=await frCall({do:'rename',name});me.name=o.name;ls('rw-me',me);toast('Name saved')}
   }catch(e){ferr(id==='fj'&&slackKey()&&e.code==='bad_code'?{code:'slack'}:e)}finally{b.disabled=false}});
 
+// ============ feedback ============
+let fbk={kind:'idea',text:''};
+const fbPanel=()=>IN?'':'<section><h2>Help improve Rewind</h2><div class="panel"><p>Got an idea, or something not working?</p><div class="acts"><button class="go" data-feedback>Send feedback</button></div></div></section>';
+function openFeedback(){const on=me||slackKey();
+  fbD.innerHTML=`<button class="x" data-close aria-label="Close">×</button><div class="lw"><h2>Feedback and improvements</h2>${on?`<form id="ff"><div class="tags" role="group" aria-label="Type">${[['idea','Idea'],['bug','Something’s broken'],['other','Other']].map(([k,t])=>`<button type="button" data-fbk="${k}" aria-pressed="${fbk.kind===k}">${t}</button>`).join('')}</div><textarea id="ft" rows="6" maxlength="2000" aria-label="Your feedback" placeholder="What would make Rewind better?">${esc(fbk.text)}</textarea><p class="s">${slackKey()?'This goes to #rewind-movies in your Slack.':'This goes to the person who runs this Rewind, with your name.'}</p><button class="go">Send</button></form>`:'<p style="margin:14px 0">Join Friends first, so we know who it’s from.</p><button class="go" data-tab="friends">Go to Friends</button>'}</div>`;
+  if(!fbD.open)fbD.showModal()}
+fbD.addEventListener('close',()=>{if(fbD.contains(tb))document.body.append(tb)});
+fbD.addEventListener('input',e=>{if(e.target.id==='ft')fbk.text=e.target.value});
+document.addEventListener('submit',async e=>{if(e.target.id!=='ff')return;e.preventDefault();const b=e.target.querySelector('.go');if(!fbk.text.trim())return toast('Write something first.');b.disabled=true;b.textContent='Sending…';
+  try{const r=await fetch('api/feedback',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+(me?me.id+'.'+me.key:slackKey())},body:JSON.stringify({kind:fbk.kind,text:fbk.text,version:VERSION})}),o=await r.json().catch(()=>({}));if(!r.ok)throw{code:o.error};
+    fbk={kind:'idea',text:''};fbD.close();toast('Feedback sent. Thank you!')}
+  catch(x){b.disabled=false;b.textContent='Send';toast(x.code==='enough'?'That’s the limit for today. Try again tomorrow.':'That didn’t send. Your text is still here, so try again in a minute.')}});
+
 // ============ taps ============
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b||tb.contains(b))return;const d=b.dataset,s=ui.sheet,x=s&&get(s.id),m=s&&lib.get(s.id);
-  if(d.tab){ui.tab=d.tab;ui.friend='';if(home())ui.world=d.tab==='shows'?'s':'m';ui.kind='all';ui.genre=ui.era='';ui.n=30;render();scrollTo(0,0);if(d.tab==='friends')loadFriends()}
+  if(d.tab){if(fbD.open)fbD.close();ui.tab=d.tab;ui.friend='';if(home())ui.world=d.tab==='shows'?'s':'m';ui.kind='all';ui.genre=ui.era='';ui.n=30;render();scrollTo(0,0);if(d.tab==='friends')loadFriends()}
   else if(d.world){ui.world=d.world;render()}
   else if(d.genre){ui.genre=ui.genre===d.genre?'':d.genre;if(ui.kind==='new'||ui.kind==='soon')ui.kind='all';marks();regrid();const e=$('#everything');if(ui.genre&&e.getBoundingClientRect().top>innerHeight*.55)scrollTo({top:scrollY+e.getBoundingClientRect().top-90,behavior:'smooth'})}
   else if(d.lib){ui.lib=d.lib;render()}
@@ -576,6 +589,8 @@ document.addEventListener('click',async e=>{
   else if(d.fsort){ui.fsort=d.fsort;render()}
   else if(d.fr)friendTap(b,d.fr);
   else if('picks' in d)showMore(b);
+  else if('feedback' in d)openFeedback();
+  else if(d.fbk){fbk.kind=d.fbk;b.parentElement.querySelectorAll('button').forEach(c=>c.setAttribute('aria-pressed',String(c===b)))}
   else if('pair' in d)pair();
   else if('pull' in d)pullSlack(true);
   else if('unslack' in d){ls('rw-slack','');render();toast('Slack disconnected')}

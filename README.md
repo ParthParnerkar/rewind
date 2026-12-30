@@ -6,6 +6,7 @@ A personal movie and TV journal. Score what you've watched out of 10, note what 
 - `netlify/functions/slack.mjs`: the Slack bot. "Interstellar, 10" in the channel queues a movie
 - `netlify/functions/inbox.mjs`: hands queued movies to the paired phone, then deletes them
 - `netlify/functions/friends.mjs`: Friends. Invites, and a copy of each person's titles and scores that only their friends can read
+- `netlify/functions/feedback.mjs`: the Feedback button. Posts to Slack, only for people in this Rewind
 - `tests/`: run with `npm test`
 
 The bot needs two environment variables in Netlify: `SLACK_SIGNING_SECRET` and `SLACK_BOT_TOKEN`.
