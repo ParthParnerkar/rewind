@@ -2,7 +2,7 @@
 // ============ helpers ============
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const IN=!!window.claude?.use;               // true only while running inside Claude, where outside sites are blocked
-const VERSION='1.5, 30 Dec 2026';            // shown at the bottom of Stats
+const VERSION='1.6, 30 Dec 2026';            // shown at the bottom of Stats
 const YEAR=new Date().getFullYear();
 const KIND={h:'Movie',b:'Bollywood',t:'TV show'};
 const GENRES=['Action','Animation','Comedy','Crime','Drama','Fantasy','Horror','Musical','Romance','Sci-Fi','Thriller'];
@@ -211,7 +211,7 @@ const worlds=()=>{const c=w=>[...lib.values()].filter(x=>x.s==='watched'&&(x.k==
 const opts=(a,v)=>a.map(([k,t])=>`<option value="${k}" ${k===v?'selected':''}>${t}</option>`).join('');
 const say=x=>x.like||x.note||(x.likeT?.length?'Liked: '+x.likeT.join(', ').toLowerCase():'');
 const sc=x=>rated(x)?`<span class="sc" style="--c:${sv(x.r)}"><span class="d">${fmt(x.r)}</span></span>`:x.s==='want'?'<span></span>':'<span class="sc"><span class="add">Score</span></span>';
-const row=(x,n)=>`<button class="row" data-open="${esc(x.id)}"><span class="n">${n}</span>${poster(x)}<span><strong>${esc(x.t)}</strong><span class="s">${esc(x.y)}, ${KIND[x.k]}</span>${seasonNote(x)?`<span class="s ssn">${seasonNote(x)}</span>`:''}${say(x)?`<span class="s say">${esc(say(x))}</span>`:''}</span>${sc(x)}</button>`;
+const row=(x,n,sec)=>`<button class="row" data-open="${esc(x.id)}"><span class="n">${n}</span>${poster(x)}<span><strong>${esc(x.t)}</strong><span class="s">${esc(x.y)}, ${sec?esc(x.g):KIND[x.k]}</span>${seasonNote(x)?`<span class="s ssn">${seasonNote(x)}</span>`:''}${say(x)?`<span class="s say">${esc(say(x))}</span>`:''}</span>${sc(x)}</button>`;
 const KSVG='<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 27C6 26 5 17 12 15 12 7 22 5 25 10 31 6 39 11 37 17 44 19 43 28 36 28 35 34 28 36 25 33 20 37 13 34 13 27Z" fill="#fff6e2"/><path d="M13 27c1 3 5 4 8 2m4 4c4 1 9-1 11-5" stroke="#e9bd69" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="20.500" cy="19.500" r="2.300" fill="#2b0a05"/><circle cx="29.500" cy="19.500" r="2.300" fill="#2b0a05"/><path d="M21.500 24.500q3.500 3 7 0" stroke="#2b0a05" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
 const ICON={movies:'<svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="12" rx="2.500"/><path d="M3 9 20 4.500M8 7.700l2.500-3M14 6l2.500-3M3 9l-.8-3L18.500 1.800"/></svg>',shows:'<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="m8 2.500 4 4.500 4-4.500"/></svg>',library:'<svg viewBox="0 0 24 24"><path d="m12 3 2.700 5.700 6.300.8-4.600 4.300 1.200 6.200L12 17l-5.600 3 1.200-6.200L3 9.500l6.300-.8Z"/></svg>',stats:'<svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg>'};
 
@@ -273,7 +273,7 @@ function statList(key){
   return['You liked: '+v.toLowerCase(),seen.filter(x=>x.likeT?.includes(v))]}
 const lst=$('#lst');let statKey='';
 function drawStat(){const[t,l]=statList(statKey),n=l.length,msg=lst.contains(tb);lst.dataset.w=ui.world;
-  lst.innerHTML=`<button class="x" data-close aria-label="Close">×</button><div class="lw"><h2>${esc(t)}</h2><p class="s">${n} ${ui.world==='s'?n===1?'show':'shows':n===1?'movie':'movies'}</p>${n?l.map((x,i)=>row(x,i+1)).join(''):'<p>Nothing here any more.</p>'}</div>`;if(msg)lst.append(tb);arts(lst)}
+  lst.innerHTML=`<button class="x" data-close aria-label="Close">×</button><div class="lw"><h2>${esc(t)}</h2><p class="s">${n} ${ui.world==='s'?n===1?'show':'shows':n===1?'movie':'movies'}</p>${!n?'<p>Nothing here any more.</p>':ui.world==='s'?l.map((x,i)=>row(x,i+1)).join(''):[['b','Bollywood'],['h','Hollywood']].map(([k,t])=>{const p=l.filter(x=>x.k===k);return`<section class="ind"><h3>${t} <span>${p.length}</span></h3>${p.length?p.map((x,i)=>row(x,i+1,true)).join(''):`<p class="s">No ${t} movies here yet.</p>`}</section>`}).join('')}</div>`;if(msg)lst.append(tb);arts(lst)}
 function stats(){
   const seen=[...lib.values()].filter(x=>x.s==='watched'&&inWorld(x)),r=seen.filter(rated),avg=l=>l.reduce((a,x)=>a+x.r,0)/l.length,N=(n,t,x,k)=>`<button data-stat="${k}" ${seen.length&&n!==0&&n!=='–'?'':'disabled'} style="--x:${x}"><span class="d">${n}</span><span class="s">${t}</span></button>`;
   let h=`${worlds()}<div class="nums">${N(seen.length,'watched','#f0c65f','all')}${N(r.length?avg(r).toFixed(1):'–','average','#7fcfae','avg')}${N(r.filter(x=>x.r>=8.5).length,'loved','var(--a)','loved')}</div>`;
