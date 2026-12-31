@@ -4,6 +4,15 @@ const NOW=new Date().getFullYear();
 // name, words people use, Wikipedia category kinds ("American … films"), TVMaze genres
 const GENRE=[
  ['romantic comedy',/\brom[- ]?coms?\b|\bromantic[- ]comed(?:y|ies)\b/,'romantic comedy|romantic comedy-drama|teen romance|sex comedy',['Romance']],
+ ['dark comedy',/\b(?:dark|black)[- ](?:comed(?:y|ies)|humou?r)\b|\bsatir(?:e|es|ical)\b/,'black comedy|satirical|satire|political satire|comedy horror|crime comedy',['Comedy']],
+ ['noir',/\b(?:neo[- ]?)?(?:film )?noirs?\b/,'neo-noir|film noir|crime thriller|detective',['Crime']],
+ ['political',/\bpolitic(?:al|s)\b/,'political thriller|political drama|political satire|political|political comedy',['Drama']],
+ ['courtroom',/\bcourt ?rooms?\b|\blegal\b|\blawyers?\b/,'legal drama|courtroom|legal thriller|legal|courtroom drama',['Legal']],
+ ['police',/\bcops?\b|\bpolice\b/,'police|buddy cop|police detective|police procedural|police drama',['Crime']],
+ ['survival',/\bsurvival\b/,'survival|survival thriller|survival drama|disaster',['Adventure']],
+ ['disaster',/\bdisasters?\b/,'disaster|apocalyptic|post-apocalyptic',['Adventure']],
+ ['supernatural',/\bsupernatural\b|\bparanormal\b/,'supernatural horror|supernatural thriller|supernatural drama|supernatural|ghost|supernatural fantasy|supernatural comedy',['Supernatural']],
+ ['indie',/\bind(?:ie|y|ies|ependent)\b/,'independent',['Drama']],
  ['horror',/\b(?:horrors?|scary|spooky|creepy|terrifying|slashers?|frightening)\b/,'horror|supernatural horror|psychological horror|slasher|horror thriller|horror drama|science fiction horror|comedy horror|monster|zombie|haunted house|body horror|folk horror|gothic horror|religious horror|horror comedy',['Horror']],
  ['superhero',/\bsuper[- ]?hero(?:es)?\b/,'superhero|superhero comedy',['Action','Science-Fiction']],
  ['sci-fi',/\bsci[- ]?fi\b|\bscience[- ]fiction\b|\bscifi\b/,'science fiction|science fiction action|science fiction adventure|science fiction thriller|science fiction drama|science fiction horror|science fiction comedy|space adventure|dystopian|post-apocalyptic|cyberpunk|time travel',['Science-Fiction']],
@@ -26,7 +35,7 @@ const GENRE=[
  ['documentary',/\bdocumentar(?:y|ies)\b|\bdocu?s\b/,'documentary',[]],
  ['romantic',/\bromantic\b|\bromances?\b|\blove stor(?:y|ies)\b|\blove (?=movies|films)|\bdate night\b/,'romance|romantic drama|romantic comedy|romantic comedy-drama|romantic musical|romantic fantasy|romantic thriller|teen romance|historical romance|musical romance',['Romance']],
  ['action',/\bactions?\b|\bmartial arts?\b|\bkung[- ]?fu\b/,'action|action thriller|action comedy|action adventure|science fiction action|spy action|superhero|action drama|martial arts|crime action|vigilante|action crime|war action|masala',['Action']],
- ['comedy',/\bcomed(?:y|ies|ic)\b|\bfunn(?:y|iest)\b|\bhilarious\b|\bfeel[- ]?good\b|\blight[- ]?hearted\b|\blaugh\b|\bsitcoms?\b|\bcheer me up\b/,'comedy|romantic comedy|black comedy|comedy-drama|action comedy|buddy comedy|crime comedy|teen comedy|adventure comedy|sex comedy|fantasy comedy|slapstick|satirical|comedy thriller',['Comedy']],
+ ['comedy',/\bcomed(?:y|ies|ic)\b|\bfunn(?:y|iest)\b|\bhilarious\b|\bfeel[- ]?good\b|\blight[- ]?hearted\b|\blaugh\b|\bsitcoms?\b|\bcheer me up\b/,'comedy|romantic comedy|black comedy|comedy-drama|action comedy|buddy comedy|crime comedy|teen comedy|adventure comedy|sex comedy|fantasy comedy|slapstick|satirical|comedy thriller|comedy horror|horror comedy|animated comedy|family comedy|sports comedy|musical comedy|superhero comedy|spy comedy|war comedy',['Comedy']],
  ['drama',/\bdramas?\b|\bdramatic\b|\bsad(?:dest)?\b|\bemotional\b|\btear[- ]?jerkers?\b|\bmake me cry\b/,'drama|romantic drama|crime drama|legal drama|political drama|biographical drama|war drama|psychological drama|comedy-drama|historical drama|family drama|sports drama|prison drama|social issues',['Drama']]];
 // film worlds, with their exact Wikipedia categories
 const WORLD=[
@@ -40,7 +49,10 @@ const WORLD=[
  ['James Bond',/\b(?:james )?bond (?=movies|films)|\bjames bond\b|\b007\b/,'James Bond films'],
  ['Harry Potter',/\bharry potter\b|\bwizarding world\b/,'Harry Potter (film series)|Fantastic Beasts films'],
  ['Yash Raj',/\byash raj\b|\byrf\b/,'Yash Raj Films films|YRF Spy Universe'],
+ ['Oscar-winning',/\b(?:oscars?|academy awards?)(?:[- ]win(?:ning|ners?)?)?\b/,'Best Picture Academy Award winners'],
  ['A24',/\ba24\b/,'A24 (company) films|A24 films']];
+// the word that has to be in a film's opening sentence, so a superhero film isn't offered as a thriller
+const CORE={thriller:['thriller film',/thriller/],horror:['horror film',/horror|slasher/],'sci-fi':['science fiction',/science[ -]fiction|sci-fi/],comedy:['comedy film',/comedy/],'dark comedy':['comedy film',/black comedy|dark comedy|satir/],'romantic comedy':['romantic comedy',/romantic comedy|romantic[^.]*comedy/],romantic:['romantic',/romantic|romance/],action:['action film',/action|martial/],superhero:['superhero film',/superhero/],animated:['animated',/animat/],fantasy:['fantasy',/fantasy/],crime:['crime',/crime|gangster|heist/],mystery:['mystery film',/mystery|detective/],'psychological thriller':['psychological',/psychological|mystery|neo-noir/],spy:['spy',/\bspy|espionage/],war:['war film',/\bwar\b/],musical:['musical',/musical/],western:['Western film',/western/],documentary:['documentary film',/documentary/],drama:['drama film',/drama/],sports:['sports',/sport/],adventure:['adventure film',/adventure/],political:['political',/political/],noir:['noir',/noir|crime|thriller/],disaster:['disaster film',/disaster|apocalyptic/],survival:['survival',/surviv|disaster/],supernatural:['supernatural',/supernatural|horror|ghost/],courtroom:['legal',/legal|courtroom/]};
 const LANG=[['b',/\b(?:hindi|bollywood)\b/],['h',/\b(?:hollywood|english|american)\b/],['British',/\bbritish\b/],['South Korean|Korean-language',/\bkorean\b/],['Japanese|Japanese-language',/\bjapanese\b/],['French|French-language',/\bfrench\b/],['Spanish|Spanish-language|Mexican',/\bspanish\b/],['German|German-language',/\bgerman\b/],['Italian|Italian-language',/\bitalian\b/],['Chinese|Mandarin-language|Hong Kong',/\bchinese\b/],['Tamil-language',/\b(?:tamil|kollywood)\b/],['Telugu-language',/\b(?:telugu|tollywood)\b/],['Malayalam-language',/\bmalayalam\b/],['Kannada-language',/\bkannada\b/],['Marathi-language',/\bmarathi\b/],['Punjabi-language',/\bpunjabi\b/],['Bengali-language',/\bbengali\b/]];
 const LNAME={b:'Bollywood',h:'Hollywood'};
 const TOPIC=/\b(?:zombies?|vampires?|witch(?:es)?|werewol(?:f|ves)|aliens?|robots?|dinosaurs?|sharks?|space|time[- ]?(?:travel|loop)\w*|christmas|halloween|diwali|prison|courtroom|cricket|football|soccer|basketball|boxing|chess|racing|cars?|heartbreak|friendship|survival|disaster|revenge|serial killers?|artificial intelligence|ai|hackers?|pirates?|dogs?|dragons?|submarines?|road trips?|college|wedding|food|cooking|dance|music|politic(?:s|al)|samurai|apocalyp(?:se|tic)|post[- ]apocalyptic|ghosts?|haunted|multiverse|wall street|finance|journalis[mt]s?|teachers?|doctors?|lawyers?)\b/;
@@ -57,6 +69,7 @@ const EDGE=/^(?:(?:'s|s'|of|by|with|from|in|on|at|for|the|a(?! [a-z]\.? )|an|som
 const TAIL=/(?:[ ,]+(?:'s|of|by|with|from|in|on|for|the|a|an|some|any|all|ever|made|that|which|who|are|were|is|was|has|have|had|been|did|does|do|to|watch|and|or|me|out|released|please|time|his|her|their|really|most|else|must|see|seen|list|together|so far|now|right now|today|tonight)|[-,&:. ]+)+$/;
 const trimName=t=>{t=t.replace(/\s+/g,' ').trim();if(ALIAS[t])return ALIAS[t];t=(' '+t).trim().replace(EDGE,'').replace(TAIL,'').replace(/(?:'s|s')$/,m=>m==="s'"?'s':'').replace(/^(?:of|by|with|from|in|on|the|a|an)$/,'').trim();return ALIAS[t]||t};
 
+const TAILS=t=>t.replace(/\b(?:something|anything|stuff|genre|category|type|kind|themed?|related|based|about|like|please|good|nice)\b/g,' ').split(/\s+/).map(trimName).filter(Boolean).join('');
 function years(s,hold){
   let r=null;const put=(a,b)=>{r=[Math.min(a,b),Math.max(a,b)];return' | '},D={twenties:1920,thirties:1930,forties:1940,fifties:1950,sixties:1960,seventies:1970,eighties:1980,nineties:1990},dec=n=>+n<100?(+n<30?2000:1900)+ +n:+n,Y='((?:19|20)\\d\\d)';
   s=s.replace(new RegExp(`\\b(?:from |between |in )?${Y} ?(?:-|–|to|and|till|until) ?${Y}\\b`),(m,a,b)=>put(+a,+b));
@@ -123,27 +136,32 @@ function understand(q){
   if(m=STORY.exec(l)){const[,k]=years(m[4]);const lead=/ with (?:a|an|the|lots|people|someone) /.exec(l.slice(0,l.length-m[4].length+1)),only=/^(?:the )?(?:19|20)\d0'?s$|^(?:19|20)\d\d$/.test(m[4]);if(!only)return{do:'about',t:at(m[4]),a:(m[2].trim()&&!/^(?:the|a|that|good|best|of)$/.test(m[2].trim())?m[2]:'')+(lead?lead[0].replace(/^ with (?:a|an|the)?/,'').trim()+' ':'')+m[4],tv:tvIn(m[3]),y:k,sure:true}}
 
   // lists: by person, genre, year, language or film world
-  let t=' '+l+' ',sort='',noun='',role='',n=0,lang='',g=[],w=null,y,allWork=false;const cut=(re,f)=>{t=t.replace(re,(...a)=>{f?.(...a);return' | '})};
+  const lead=l!==full,fresh=/\b(?:suggest\w*|recommend\w*|something|anything|i want|i wanna|wanna watch|want to watch|in the mood|looking for|give me|find me|haven't (?:seen|watched)|not seen|unseen|what should)\b/.test(full);
+  let t=' '+l.replace(/\b(?:that |which )?(?:i |i've )?(?:haven't|have not|not) (?:seen|watched)(?: (?:yet|before))?\b/,' ').replace(/ (?:genre|category|categories)\b/g,' movies')+' ',sort='',noun='',role='',n=0,lang='',g=[],w=null,y,allWork=false;const cut=(re,f)=>{t=t.replace(re,(...a)=>{f?.(...a);return' | '})};
   t=t.replace(/^ (?:what|which|who|name)(?:'s| is| are|'re| was| were)? /,' ');[t,y]=years(t);
   t=t.replace(/ (top|best|first|worst|latest) (\d{1,2}) /,(a,b,c)=>{n=+c;return` ${b} `}).replace(/^ (\d{1,2}) (?=\S+ )/,(a,b)=>{n=+b;return' '});
   for(const x of WORLD)if(x[1].test(t+'')&&!w){w=x;cut(x[1])}
   for(const x of LANG)if(x[1].test(t)){lang=x[0];cut(new RegExp(x[1].source,'g'));break}
   const gn=[];for(const x of GENRE)while(x[1].test(t)&&g.length<3){if(!gn.includes(x[0])){gn.push(x[0]);g.push(x)}const h=x[1].exec(t);if(/s$|ies$/.test(h[0])&&/comed|thrill|drama|horror|romance|myster|western|biopic|musical|cartoon|documentar|rom/.test(h[0]))noun||='movies';cut(x[1])}
-  const S=/ (all[- ]time (?:best|greatest)|(?:highest|top|best)[- ]rated|must[- ](?:watch|see)|critically acclaimed|award[- ]winning|oscar[- ]winning|most (?:popular|famous|loved|watched)|well[- ]known|lowest[- ]rated|worst[- ]rated|best|top|good|great(?:est)?|finest|famous|popular|favou?rites?|iconic|underrated|classics?|latest|newest|new|recent|worst|terrible|bad) /;
+  const S=/ (all[- ]time (?:best|greatest)|(?:highest|top|best)[- ]rated|must[- ](?:watch|see)|critically acclaimed|award[- ]winning|most (?:popular|famous|loved|watched)|well[- ]known|lowest[- ]rated|worst[- ]rated|best|top|good|great(?:est)?|finest|famous|popular|favou?rites?|iconic|latest|newest|new|recent|worst|terrible|bad) /;
   for(let i=0;i<3&&S.test(t);i++)cut(S,(a,b)=>{const k=/lowest|worst|terrible|bad/.test(b)?'low':/latest|newest|^new|recent/.test(b)?'new':'top';sort=sort&&sort!=='top'?sort:k});
+  let gem=false;cut(/ (?:underrated|hidden gems?|overlooked|lesser[- ]known|under the radar) /,()=>{gem=true;sort||='top';noun||='movies'});if(!y)cut(new RegExp(` (?:movies|films|shows|series|movie|film)[ |]`).test(t)?/ (?:classics?|old|older|vintage|retro|old school) /:/ classics? /,()=>{y=[1930,1989];noun||='movies'});
   cut(/ (?:of all time|all time|ever made|ever) /);
   cut(/ (?:(?:that|which|movies|films) )?(?:are |were |was |is )?(?:directed|made|created|written) by /,a=>{role='d';if(/movies|films/.test(a))noun='movies'});cut(/ (?:did|has|have|does)(?= .+ direct(?:ed)? $)/);cut(/ (?:directed|direct|director|directorial|directing) /,()=>role='d');
   cut(/ (?:starring|featuring|acted (?:in|by)|act in|acts in|starred in|stars in|star in|(?:play|plays|played) in|appeared in|appears in|appear in|who acted|acting) /,()=>role||='a');
   const NR=new RegExp(` (${NOUN}) `),WR=new RegExp(` (${WORK}) `);for(let i=0;i<3&&NR.test(t);i++)cut(NR,(a,b)=>{noun=noun&&!tvIn(b)?noun:b});
   for(let i=0;i<2&&WR.test(t);i++)cut(WR,(a,b)=>{if(noun||sort||/filmography|performance|roles?|career/.test(b)){if(/filmography|career/.test(b))allWork=true;if(/perform|role|acting|character|appear/.test(b))role||='a';noun||='work'}});
-  if((g.length||lang||y)&&!noun)cut(/ (?:something|anything|stuff) /,()=>noun='movies');
+  if(g.length||lang||y||w||gem||sort)cut(/ (?:something|anything|stuff) /,()=>noun||='movies');
   if(/ in it /.test(t))t=t.replace(/ in it /,' ');
+  const TP=TOPIC.exec(t);if(TP&&!w&&!role&&!TAILS(t.replace(TP[0],' ').split('|').join(' ')))return{do:'about',t:TP[0],a:[TP[0],...g.map(x=>x[0])].join(' '),tv:tvIn(' '+noun),y,lang,sure:!!(noun||lead||sort),fresh,bare:!noun&&!sort};
   const seg=t.split('|').flatMap(p=>p.split(/ (?:and|&|\+|with|together with|along with|alongside) |,/)).map(trimName).filter(p=>p&&!/^\d+$/.test(p)),single=/^(?:movie|film|show|series|serial|picture|title|cinema)$/.test(noun);
-  const tv=tvIn(' '+noun),conn=/ (?:of|by|with|from|in|starring|featuring) /.test(' '+l+' '),o={lang,tv,role,sort:sort||'top',n:Math.min(20,Math.max(3,n||10)),g:g.map(x=>x[0]),y,w:w?w[0]:''};
-  if(!noun&&!sort&&!g.length&&!w)return null;
+  const tv=tvIn(' '+noun),conn=/ (?:of|by|with|from|in|starring|featuring) /.test(' '+l+' '),o={lang,tv,role,sort:gem?'gem':sort||'top',fresh,n:Math.min(20,Math.max(3,n||10)),g:g.map(x=>x[0]),y,w:w?w[0]:''};
+  if(!noun&&!sort&&!g.length&&!w&&!lang)return null;
   if(seg.some(p=>p.length>60||p.split(' ').length>6))return noun?{do:'about',t:seg.join(' '),a:seg.join(' ')+' '+o.g.join(' '),tv,y,sure:false}:null;
-  if(!seg.length){if(!noun&&!sort&&!(g.length&&(y||lang)))return{do:'list',...o,sure:false};if(!noun&&!y&&!g.length&&!lang&&!w)return null;
-    if(sort==='new'&&!y)o.y=[NOW-1,NOW];return{do:'list',...o,sure:!(single&&!sort&&!y&&!lang)&&!!(noun||y||(g.length&&sort)||w)}}
+  if(!seg.length){
+    if(sort==='new'&&!y)o.y=[NOW-1,NOW];const cat=g.length||lang||w||y;if(!noun&&!cat)return null;
+    if(!noun&&!sort&&!lead&&(g.length||lang||w)&&!y&&!/\d/.test(l))return{do:'list',...o,sure:!/^supernatural$/.test(l),bare:l!=='supernatural'};       // just "thriller" or "sci fi"
+    return{do:'list',...o,sure:!(/^(?:scary|superhero|disaster|epic|date|spy|war|teen|family|kids|horror|love|dance|hero) movie$/.test(l)&&!lead)&&!!(noun||sort||lead||y||gem)}}
   const topic=seg.length===1&&TOPIC.exec(seg[0]);if(topic&&noun&&topic[0]===seg[0])return{do:'about',t:seg[0],a:[seg[0],...o.g].join(' '),tv,y,sure:!single||!!sort};
   if(seg.length>=2&&noun){const two=seg.slice(0,2);if(two.every(p=>p.length>1))return{do:'both',names:two.map(at),words:seg.join(' '),...o,sure:true}}
   const name=ALIAS[seg[0]]||Object.values(ALIAS).includes(seg[0])?ALIAS[seg[0]]||seg[0]:at(seg.join(' '));if(norm(name).length<2)return null;
@@ -156,7 +174,7 @@ const cap=s=>s&&s[0].toUpperCase()+s.slice(1),nice=n=>/[A-Z]/.test(n)?n:n.replac
 const span=y=>!y?'':y[0]===y[1]?` of ${y[0]}`:y[0]%10===0&&y[1]===y[0]+9?` of the ${y[0]}s`:y[1]>=NOW?` since ${y[0]}`:y[0]<=1930?` up to ${y[1]}`:` from ${y[0]} to ${y[1]}`;
 const langName=l=>LNAME[l]||(l?l.split('|')[0].replace('-language',''):'');
 function label(a){
-  const what=a.tv?'shows':'movies',best={top:'best',new:'latest',low:'lowest rated'}[a.sort],mid=[langName(a.lang),a.w,...(a.g||[])].filter(Boolean).join(' ');
+  const what=a.tv?'shows':'movies',best={top:'best',new:'latest',low:'lowest rated',gem:'underrated'}[a.sort],mid=[langName(a.lang),a.w,...(a.g||[])].filter(Boolean).join(' ');
   switch(a.do){case'person':return a.role==='d'||a.role==='m'?`${cap(best)} ${mid?mid+' ':''}${what} ${a.role==='d'?'directed by':'with music by'} ${nice(a.name)}${span(a.y)}`:`${cap(best)} ${nice(a.name)} ${mid?mid+' ':''}${what}${span(a.y)}`;case'list':return`${cap(best)} ${mid?mid+' ':''}${what}${span(a.y)}`;case'both':return`${cap(what)} with ${a.names.map(nice).join(' and ')}`;case'like':return`${a.tv?'Shows':'Titles'} like ${nice(a.t)}`;case'where':return`Where to watch ${nice(a.t)}`;case'about':return/ (?:is|are|was|were|has|have|had|gets?|who|that|and|his|her|their|they|he|she|a|an) /.test(` ${a.t} `)||a.t.split(' ').length>4?`${cap(what)} that match “${a.t}”`:`${cap(what)} about ${a.t}`;case'pick':return'Something to watch';case'mine':return'Your list';case'fact':return`${{dir:'Who made',cast:'Who’s in',year:'When it came out:',run:'How long is',rate:'How good is',ost:'Music from',plot:'What happens in',end:'The end of',mine:'Your score for'}[a.f]} ${nice(a.t)}`}
   return''}
 // Wikipedia categories for a genre, language, years or film world
@@ -168,5 +186,5 @@ function cats(a,from=1970){
   if(a.y||(!world&&(!a.g?.length||(a.lang&&a.lang!=='h')))){const[lo,hi]=a.y||[from,NOW],ys=Array.from({length:Math.min(80,hi-lo+1)},(_,i)=>hi-i),kinds=a.g?.length&&(!a.lang||a.lang==='h')||world?['']:a.lang==='b'?['Hindi-language']:!a.lang||a.lang==='h'?['American','British']:nat;q(ys.flatMap(v=>kinds.map(c=>`${v} ${c?c+' ':''}films`)))}
   return out.join(' ')}
 const anyCats=k=>`incategory:"${GENRE.find(x=>x[0]===k)[2].split('|').filter(x=>!/films /.test(x)).flatMap(x=>['American','Indian','British','English-language','Hindi-language'].map(c=>`${c} ${x} films`)).join('|')}"`;
-g.ASK={understand,label,cats,anyCats,span,langName,nice,tvGenres:k=>GENRE.find(x=>x[0]===k)?.[3]||[],lev};
+g.ASK={understand,label,cats,anyCats,span,langName,nice,core:k=>CORE[k],tvGenres:k=>GENRE.find(x=>x[0]===k)?.[3]||[],lev};
 })(globalThis);

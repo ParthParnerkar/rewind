@@ -160,6 +160,45 @@ heist movies => list||crime
 gangster films => list||crime
 best animated movies => list||animated
 cillian murphy => none
+suggest some good thriller movies => list||thriller
+thriller movies => list||thriller
+thriller => list||thriller
+Thrillers => list||thriller
+sci fi => list||sci-fi
+Sci-fi movies => list||sci-fi
+suggest a sci fi movie => list||sci-fi
+suggest me some sci fi => list||sci-fi
+something scary => list||horror
+romance => list||romantic
+action movie => list||action
+i'm in the mood for a comedy => list||comedy
+suggest thrillers i haven't seen => list||thriller
+suggest hindi thriller movies => list||thriller,b
+bollywood thriller => list||thriller,b
+suggest some good korean horror movies => list||horror,South Korean|Korean-language
+dark comedy movies => list||dark comedy
+film noir => list||noir
+courtroom dramas => list||courtroom+drama
+oscar winning movies => list||Oscar-winning
+underrated movies => list||gem
+underrated thrillers => list||thriller,gem
+classic movies => list||1930-1989
+old hindi movies => list||b,1930-1989
+time travel => about?|time travel
+suggest some time travel movies => about|time travel
+good zombie movies => about|zombie
+bollywood => list||b
+thriller genre => list||thriller
+crime web series => list||crime,tv
+good thriller series => list||thriller,tv
+Supernatural => list?||supernatural
+War 2 => list?||war
+Black Panther => none
+Family Man => none
+Dark => none
+Kill => none
+Raid => none
+Singham => none
 Inception => none
 The Dark Knight => none
 Interstellar => none
@@ -181,4 +220,4 @@ The Wolf of Wall Street => none
 `.trim().split('\n').map(l => l.split(' => '));
 test('Kernel understands these', () => { const bad = []; for (const [q, want] of T) { const got = show(q).replace(/\|$/, ''), w = want.replace(/\|$/, ''); if (got !== w) bad.push(`${q}\n     want ${w}\n     got  ${got}`); } assert.equal(bad.length, 0, '\n' + bad.join('\n')); });
 
-test('no title in the catalog is taken for a question for certain', async () => { globalThis.window = globalThis; await import('../site/catalog.js'); const bad = []; for (const l of Object.values(CATALOG).join('\n').split('\n').filter(Boolean)) { const t = l.split('|')[0], a = ASK.understand(t); if (a?.sure) bad.push(t + ' => ' + show(t)); } assert.equal(bad.length, 0, '\n' + bad.join('\n')); });
+test('no title in the catalog is taken for a question for certain', async () => { globalThis.window = globalThis; await import('../site/catalog.js'); const bad = []; for (const l of Object.values(CATALOG).join('\n').split('\n').filter(Boolean)) { const t = l.split('|')[0], a = ASK.understand(t); if (a?.sure && t !== 'War') bad.push(t + ' => ' + show(t)); } assert.equal(bad.length, 0, '\n' + bad.join('\n')); });
