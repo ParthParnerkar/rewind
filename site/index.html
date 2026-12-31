@@ -168,6 +168,9 @@ input[type=range]::-moz-range-thumb{width:42px;height:42px;border-radius:50%;bac
 .ssn{color:#8fc7ea!important}.rate.avg output{font-size:84px}#sl{display:grid;gap:8px;margin-top:18px}.sea{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;background:var(--up);border-radius:16px;padding:12px 18px;min-height:64px;font-weight:400}#seas .sea+.sea{margin-top:8px}.sea strong,.sea .s{display:block;line-height:1.35}.sea .d{font-size:27px;color:var(--c)}.sea .add{background:#2a2a34;font-weight:700;font-size:15px;padding:7px 14px;border-radius:99px}.sb{background:var(--up);border-radius:16px}.so{padding:0 18px 8px}
 #ff{display:grid;gap:16px;margin-top:18px}.it.wide{max-width:100%;width:100%}.it.wide h2{padding-right:44px}.pks{display:grid;gap:2px;margin:12px -10px 0}.pk{display:grid;grid-template-columns:24px 46px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;padding:7px 10px;border-radius:14px;font-weight:400}.pk .n{font:800 17px/1 var(--disp);color:#9a9aa6;text-align:center}.pk .p{border-radius:8px;box-shadow:none}.pk strong{display:block;line-height:1.25}.pk .d{font-size:23px;color:var(--c)}.it .src{margin-top:12px}
 .ask{position:sticky;bottom:0;background:var(--bg);padding:10px 0 calc(14px + var(--sab));display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.ask .dd{top:auto;bottom:calc(100% + 6px);right:-70px}
+.wh h3{font-size:21px;margin-bottom:9px}.wh>p{margin-bottom:10px}.wh .on{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}.wh .on a{position:relative;display:grid;align-content:center;min-height:58px;padding:8px 14px 8px 38px;border-radius:14px;background:var(--up2);color:var(--ink);text-decoration:none;overflow:hidden}.wh .on a:before{content:"";position:absolute;left:16px;top:calc(50% - 5px);width:10px;height:10px;border-radius:50%;background:var(--b)}.wh .on a:only-child{grid-column:1/-1}.wh .on strong{line-height:1.2}.wh .on .s{font-size:13px}.wh .txt2{display:inline-flex;align-items:center;min-height:44px}.wh .cr{font-size:12.5px;margin:2px 0 0}.wh .alt{display:block;margin-bottom:4px}.it .wh{margin-top:16px}.it .wh .on a{background:#34343f}
+.it{scroll-margin:74px 0 96px}.ans{font-size:17px;margin-bottom:14px}.dd .aq{grid-template-columns:minmax(0,1fr);gap:0;background:rgb(255 255 255/.1);padding:12px 14px}
+#bot{--kb:0px}#bot.kb{height:calc(100% - var(--kb));margin-bottom:var(--kb)}#bot.kb .ask{padding-bottom:12px}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(108px + var(--sab));margin:auto;max-width:430px;background:#fff;color:#0b0b0f;border-radius:99px;padding:6px 8px 6px 22px;display:flex;align-items:center;justify-content:space-between;min-height:54px;z-index:20;font-weight:600;box-shadow:0 12px 34px rgb(8 0 26/.5)}#toast button{color:#b8124f}
 </style>
 <dialog id="dlg" data-w="m" aria-label="Title details"></dialog>
@@ -178,6 +181,7 @@ input[type=range]::-moz-range-thumb{width:42px;height:42px;border-radius:50%;bac
 <div id="toast" role="status" hidden><span></span><button hidden>Undo</button></div>
 <script src="catalog.js"></script>
 <script src="soundtracks.js"></script>
+<script src="ask.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
